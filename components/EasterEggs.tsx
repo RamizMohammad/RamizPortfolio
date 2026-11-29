@@ -14,6 +14,7 @@ import { profile } from "@/content/profile";
  *  leet    click the odometer in Experience.
  *  night   visit between midnight and 5am.
  *  console call ramiz() in the browser console.
+ *  wave    say hi to the assistant in the bottom corner.
  */
 export const EGGS = {
   konami: { title: "Road trip unlocked", body: "↑↑↓↓←→←→BA. You know the classics. Enjoy the drive." },
@@ -23,6 +24,7 @@ export const EGGS = {
   leet: { title: "13.37 yrs", body: "Odometer tampering detected. Rolling it back before anyone notices." },
   night: { title: "Debugging at this hour?", body: "Same. Grab some water; the bug will still be there." },
   console: { title: "Hello, console", body: "Fellow dev spotted. Check the console for the payload." },
+  wave: { title: "Hello, human", body: "You said hi to a website, and it said hi back. Manners: 100%." },
 } as const;
 
 export type EggId = keyof typeof EGGS;
