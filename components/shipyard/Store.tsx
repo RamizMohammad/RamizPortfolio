@@ -18,16 +18,35 @@ const TONE: Record<StoreApp["tone"], string> = {
 };
 
 const FILTERS = [
-  { id: "all", label: "All" },
-  { id: "windows", label: "Windows apps" },
-  { id: "macos", label: "Mac apps" },
-  { id: "linux", label: "Linux apps" },
-  { id: "vscode", label: "VS Code extensions" },
-  { id: "pip", label: "Python libraries" },
-  { id: "chrome", label: "Chrome extensions" },
+  { id: "all", label: "All", group: "Discover" },
+  { id: "windows", label: "Windows apps", group: "Desktop apps" },
+  { id: "macos", label: "Mac apps", group: "Desktop apps" },
+  { id: "linux", label: "Linux apps", group: "Desktop apps" },
+  { id: "vscode", label: "VS Code extensions", group: "Developer tools" },
+  { id: "pip", label: "Python libraries", group: "Developer tools" },
+  { id: "chrome", label: "Chrome extensions", group: "Developer tools" },
+  { id: "docker", label: "Docker Hub", group: "Developer tools" },
 ] as const;
 type Filter = (typeof FILTERS)[number]["id"];
 const isOS = (f: Filter): f is OS => f === "windows" || f === "macos" || f === "linux";
+const GROUPS = [...new Set(FILTERS.map((f) => f.group))];
+const isFilter = (v: unknown): v is Filter => FILTERS.some((f) => f.id === v);
+
+/** The All tab's shelves, one per kind; "See all" opens that kind's tab. */
+const SHELVES: { kind: StoreApp["kind"]; title: string; blurb: string; tab: Filter }[] = [
+  { kind: "app", title: "Desktop apps", blurb: "Installers for Windows, with Mac and Linux builds where they exist.", tab: "windows" },
+  { kind: "vscode", title: "VS Code extensions", blurb: "Editor tools from the Visual Studio Marketplace.", tab: "vscode" },
+  { kind: "pip", title: "Python libraries", blurb: "Published on PyPI, one pip install away.", tab: "pip" },
+  { kind: "chrome", title: "Chrome extensions", blurb: "For Chrome, Edge and Brave.", tab: "chrome" },
+  { kind: "docker", title: "Docker images", blurb: "Self-hosted services, ready to pull from Docker Hub.", tab: "docker" },
+];
+
+/** Whether an item belongs on a tab. */
+const inFilter = (a: StoreApp, f: Filter) => (isOS(f) ? a.kind === "app" && platformsOf(a).includes(f) : f === "all" || a.kind === f);
+
+/** Plain-text search over what a listing says about itself. */
+const matches = (a: StoreApp, q: string) =>
+  !q || [a.name, a.tagline, a.category, a.about, a.publisher, ...(a.features ?? [])].some((t) => t?.toLowerCase().includes(q));
 
 /** Shown in place of the grid when a tab has nothing in it yet. */
 const EMPTY: Partial<Record<Filter, { mark: string; tone: string; title: string; body: string }>> = {
@@ -35,6 +54,7 @@ const EMPTY: Partial<Record<Filter, { mark: string; tone: string; title: string;
   linux: { mark: "$_", tone: "bg-sun", title: "Linux apps are on the way", body: "Linux builds of my desktop tools will land here as .deb and AppImage downloads." },
   pip: { mark: "py", tone: "bg-sun", title: "Python libraries are on the way", body: "Libraries I publish to PyPI will land here, each with its pip install line." },
   chrome: { mark: "◎", tone: "bg-pink", title: "Chrome extensions are on the way", body: "Browser tools I build will land here, with a Chrome Web Store link once they are listed." },
+  docker: { mark: "▤", tone: "bg-blue text-card", title: "Docker images are on the way", body: "Images I publish to Docker Hub will land here, each with its docker pull line and the tags to use." },
   vscode: { mark: "{ }", tone: "bg-blue text-card", title: "VS Code extensions are on the way", body: "Editor tools I’m building for my own workflow will land here first, with a link to each one on the Visual Studio Marketplace." },
 };
 
@@ -44,9 +64,12 @@ const fileFor = (a: StoreApp, os?: OS) => (os && a.osDownloads?.[os]) || a.downl
 /** ?app=slug opens that app's page, so a link can point straight at one. */
 const noop = () => () => {};
 const readParam = () => new URLSearchParams(window.location.search).get("app");
+/** ?tab=docker opens that tab, so a link can point at a whole category. */
+const readTab = () => new URLSearchParams(window.location.search).get("tab");
 
-function Icon({ a, size = "md" }: { a: StoreApp; size?: "md" | "lg" }) {
-  const box = size === "lg" ? "h-24 w-24 rounded-[26px] text-[52px] md:h-32 md:w-32 md:text-[68px]" : "h-16 w-16 rounded-[18px] text-[34px]";
+function Icon({ a, size = "md" }: { a: StoreApp; size?: "sm" | "md" | "lg" }) {
+  const box =
+    size === "lg" ? "h-24 w-24 rounded-[26px] text-[52px] md:h-32 md:w-32 md:text-[68px]" : size === "sm" ? "h-12 w-12 rounded-[14px] text-[26px]" : "h-16 w-16 rounded-[18px] text-[34px]";
   return a.logo ? (
     <Image src={a.logo.src} alt={a.logo.alt} width={a.logo.width} height={a.logo.height} className={`${box} shrink-0 border-[1.5px] border-[#121016] bg-white object-cover`} />
   ) : (
@@ -78,11 +101,16 @@ function Meta({ a, os }: { a: StoreApp; os?: OS }) {
   );
 }
 
-function GetButton({ a, os, className = "btn-pill" }: { a: StoreApp; os?: OS; className?: string }) {
+function GetButton({ a, os, className = "btn-pill", compact = false }: { a: StoreApp; os?: OS; className?: string; compact?: boolean }) {
   const f = fileFor(a, os);
-  const size = f === a.download ? a.size : f.size;
-  const label =
-    a.kind === "chrome" ? "Download" : a.kind === "pip" ? "View on PyPI" : os && os !== "windows" && f !== a.download ? `Get for ${OS_LABEL[os]}` : "Get";
+  const size = compact ? undefined : f === a.download ? a.size : f.size;
+  const label = compact
+    ? a.kind === "chrome"
+      ? "Download"
+      : a.kind === "docker"
+        ? "Pull"
+        : "Get"
+    : a.kind === "chrome" ? "Download" : a.kind === "pip" ? "View on PyPI" : a.kind === "docker" ? "View on Docker Hub" : os && os !== "windows" && f !== a.download ? `Get for ${OS_LABEL[os]}` : "Get";
   return (
     <a href={f.href} className={className} rel="noopener noreferrer" data-cursor="get it">
       {label}
@@ -113,7 +141,22 @@ function CopyLine({ text }: { text: string }) {
 }
 
 /** The app's own page, as a dialog: what it is, how to install it, every download and the release details. */
+/** Other registries a Docker image is pushed to: downloads whose "file" is an image name, not a file. */
+const otherRegistries = (a: StoreApp) => (a.kind === "docker" ? (a.downloads ?? []).filter((d) => d.file.includes("/") && !/\.\w+$/.test(d.file)) : []);
+const registryOf = (image: string) => (image.startsWith("ghcr.io/") ? "GitHub Container Registry" : image.includes(".") && image.split("/")[0].includes(".") ? image.split("/")[0] : "Docker Hub");
+
+/** A pull line with the registry it comes from. */
+function Pull({ from, text }: { from: string; text: string }) {
+  return (
+    <div className="grid gap-1.5">
+      <p className="t-micro muted">From {from}</p>
+      <CopyLine text={text} />
+    </div>
+  );
+}
+
 function Details({ a, onClose }: { a: StoreApp; onClose: () => void }) {
+  const registries = otherRegistries(a);
   const info = [
     ["Version", a.version],
     ["Released", a.released],
@@ -172,7 +215,10 @@ function Details({ a, onClose }: { a: StoreApp; onClose: () => void }) {
 
           <section className="grid gap-3">
             <h3 className="t-label muted">Install</h3>
-            {a.install && <CopyLine text={a.install} />}
+            {a.install && (registries.length ? <Pull from={registryOf(a.download.file)} text={a.install} /> : <CopyLine text={a.install} />)}
+            {registries.map((r) => (
+              <Pull key={r.file} from={registryOf(r.file)} text={`docker pull ${r.file}:latest`} />
+            ))}
             {a.steps?.length ? (
               <ol className="grid gap-2">
                 {a.steps.map((s, i) => (
@@ -202,7 +248,7 @@ function Details({ a, onClose }: { a: StoreApp; onClose: () => void }) {
           </dl>
 
           <section className="grid gap-3">
-            <h3 className="t-label muted">{a.kind === "vscode" || a.kind === "pip" ? "Get it" : "Downloads"}</h3>
+            <h3 className="t-label muted">{a.kind === "vscode" || a.kind === "pip" || a.kind === "docker" ? "Get it" : "Downloads"}</h3>
             <ul className="grid gap-2">
               {[a.download, ...Object.values(a.osDownloads ?? {}), ...(a.downloads ?? [])].filter((d, i, all) => all.findIndex((x) => x.href === d.href) === i).map((d, i) => (
                 <li key={d.href}>
@@ -235,34 +281,68 @@ function Details({ a, onClose }: { a: StoreApp; onClose: () => void }) {
   );
 }
 
+/** One listing: icon, name, publisher and kind, a two-line pitch, release chips, then Details and Get. */
 function Card({ a, i, os, tab, onOpen }: { a: StoreApp; i: number; os?: OS; tab?: Platform; onOpen: () => void }) {
   return (
-    <article className="store-card group grid content-start overflow-hidden rounded-[24px] border-[1.5px] border-ink bg-card" style={{ ["--rd" as string]: `${i * 70}ms` }}>
-      {tab && <CardChrome tab={tab} a={a} />}
-      <button type="button" onClick={onOpen} className={`flex items-center gap-4 border-b-[1.5px] border-ink p-5 text-left ${TONE[a.tone]}`} aria-label={`Open ${a.name}`}>
-        <span className="transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
-          <Icon a={a} />
-        </span>
-        <span className="grid gap-1">
-          <span className="t-h2 !text-[26px]">{a.name}</span>
-          <span className="t-micro">{a.category}</span>
-        </span>
-      </button>
+    <article className="store-card group grid grid-rows-[auto_1fr_auto] overflow-hidden rounded-[24px] border-[1.5px] border-ink bg-card transition-transform duration-300 hover:-translate-y-1" style={{ ["--rd" as string]: `${i * 70}ms` }}>
+      {tab ? <CardChrome tab={tab} a={a} /> : <span aria-hidden="true" />}
       <div className="grid content-start gap-4 p-5">
-        <p className="text-[15px] leading-snug">{a.tagline}</p>
+        <div className="flex items-start gap-4">
+          <button type="button" onClick={onOpen} aria-label={`Open ${a.name}`} className={`grid shrink-0 place-items-center rounded-[20px] border-[1.5px] border-ink p-2 ${TONE[a.tone]}`}>
+            <span className="transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
+              <Icon a={a} size="sm" />
+            </span>
+          </button>
+          <div className="grid min-w-0 gap-1.5">
+            <button type="button" onClick={onOpen} className="t-h2 truncate text-left !text-[24px] !leading-none hover:text-blue">
+              {a.name}
+            </button>
+            <p className="t-micro muted truncate">{a.publisher ?? "Mohammad Ramiz"}</p>
+            <p className="flex flex-wrap items-center gap-1.5">
+              <span className={`t-micro rounded-full border-[1.5px] border-ink px-2 py-0.5 ${TONE[a.tone]}`}>{KIND_LABEL[a.kind]}</span>
+              <span className="t-micro muted">{a.category.replace(/^VS Code · |^Python library · /, "")}</span>
+            </p>
+          </div>
+        </div>
+        <p className="line-clamp-2 text-[14.5px] leading-snug">{a.tagline}</p>
         <Meta a={a} os={os} />
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <GetButton a={a} os={os} className="btn-pill btn-sm" />
+      </div>
+      <div className="flex items-center justify-between gap-2 border-t-[1.5px] border-ink px-5 py-3">
+        <span className="t-label">Free</span>
+        <div className="flex items-center gap-2">
           <button type="button" onClick={onOpen} className="btn-ghost btn-sm">
             Details
           </button>
+          <GetButton a={a} os={os} compact className="btn-pill btn-sm" />
         </div>
       </div>
     </article>
   );
 }
 
-const KIND_LABEL: Record<StoreApp["kind"], string> = { app: "Desktop app", vscode: "VS Code extension", pip: "Python library", chrome: "Chrome extension" };
+/** A row on the All tab: a heading, a See all button and the first few listings of one kind. */
+function Shelf({ title, blurb, apps, onSeeAll, onOpen }: { title: string; blurb: string; apps: StoreApp[]; onSeeAll: () => void; onOpen: (slug: string) => void }) {
+  return (
+    <section className="grid gap-5">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b-[1.5px] border-ink pb-3">
+        <div className="grid gap-1">
+          <h3 className="t-h2 !text-[28px]">{title}</h3>
+          <p className="muted text-[14px]">{blurb}</p>
+        </div>
+        <button type="button" onClick={onSeeAll} className="btn-ghost btn-sm">
+          See all {apps.length} →
+        </button>
+      </div>
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        {apps.slice(0, 3).map((a, i) => (
+          <Card key={a.slug} a={a} i={i} onOpen={() => onOpen(a.slug)} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const KIND_LABEL: Record<StoreApp["kind"], string> = { app: "Desktop app", vscode: "VS Code extension", pip: "Python library", chrome: "Chrome extension", docker: "Docker image" };
 
 /**
  * The All tab's scrolling banner: every item in turn, as a big colour block. It moves on by itself
@@ -298,7 +378,7 @@ function Showcase({ apps, onOpen }: { apps: StoreApp[]; onOpen: (slug: string) =
     <section
       aria-roledescription="carousel"
       aria-label="Everything in the Shipyard"
-      className="store-card relative mb-10"
+      className="store-card relative"
       onMouseEnter={() => setHold(true)}
       onMouseLeave={() => setHold(false)}
       onFocusCapture={() => setHold(true)}
@@ -363,63 +443,148 @@ function Showcase({ apps, onOpen }: { apps: StoreApp[]; onOpen: (slug: string) =
 }
 
 export default function Store({ apps }: { apps: StoreApp[] }) {
-  const [filter, setFilter] = useState<Filter>("all");
   const fromUrl = useSyncExternalStore(noop, readParam, () => null);
+  const tabFromUrl = useSyncExternalStore(noop, readTab, () => null);
   const [chosen, setChosen] = useState<string | null | undefined>(undefined);
+  const [picked, setPicked] = useState<Filter | undefined>(undefined);
+  const [query, setQuery] = useState("");
+  const top = useRef<HTMLDivElement>(null);
+
+  const filter: Filter = picked ?? (isFilter(tabFromUrl) ? tabFromUrl : "all");
   const openSlug = chosen === undefined ? fromUrl : chosen;
   const open = apps.find((a) => a.slug === openSlug);
+  const q = query.trim().toLowerCase();
 
+  const setParam = (key: string, value: string | null) => {
+    const url = new URL(window.location.href);
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+    window.history.replaceState(null, "", url);
+  };
   const show = (slug: string | null) => {
     setChosen(slug);
-    const url = new URL(window.location.href);
-    if (slug) url.searchParams.set("app", slug);
-    else url.searchParams.delete("app");
-    window.history.replaceState(null, "", url);
+    setParam("app", slug);
+  };
+  const pick = (f: Filter, scroll = false) => {
+    setPicked(f);
+    setParam("tab", f === "all" ? null : f);
+    if (scroll) top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const os = isOS(filter) ? filter : undefined;
-  const list = apps.filter((a) => (os ? a.kind === "app" && platformsOf(a).includes(os) : filter === "all" || a.kind === filter));
+  const list = apps.filter((a) => inFilter(a, filter) && matches(a, q));
+  const current = FILTERS.find((f) => f.id === filter)!;
   // The Mac banner already says its builds are on the way, so it needs no empty card too.
-  const empty = !list.length && filter !== "macos" ? EMPTY[filter] : undefined;
+  const empty = !q && !list.length && filter !== "macos" ? EMPTY[filter] : undefined;
   // Each platform's tab borrows a little of that platform's look; "All" stays in the site's own theme.
   const tab = filter === "all" ? undefined : (filter as Platform);
+  // The All tab browses by shelf; a search, or any other tab, shows one grid.
+  const browsing = filter === "all" && !q;
 
   return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-8">
-        <h2 className="t-h2">{FILTERS.find((f) => f.id === filter)!.label}</h2>
-        <div role="group" aria-label="Filter" className="flex flex-wrap gap-2">
-          {FILTERS.map((f) => (
-            <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)} className="btn-ghost btn-sm">
-              {f.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {tab && (list.length > 0 || tab === "macos") && <TabBanner key={`banner-${tab}`} tab={tab} apps={list} />}
-
-      {filter === "all" && <Showcase key="showcase" apps={apps} onOpen={show} />}
-
-      {/* Keyed by filter so the cards replay their entrance on every switch */}
-      <div key={filter} className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {list.map((a, i) => (
-          <Card key={a.slug} a={a} i={i} os={os} tab={tab} onOpen={() => show(a.slug)} />
-        ))}
-        {empty && (
-          <div className="store-card grid content-center justify-items-start gap-4 rounded-[24px] border-[1.5px] border-dashed border-ink p-6 sm:col-span-2 lg:col-span-3">
-            <span aria-hidden="true" className={`grid h-16 w-16 place-items-center rounded-[18px] border-[1.5px] border-ink font-mono text-[24px] font-bold ${empty.tone}`}>
-              {empty.mark}
-            </span>
-            <p className="t-h2">{empty.title}</p>
-            <p className="voice-sm muted max-w-[52ch]">{empty.body}</p>
+    <div ref={top} className="grid scroll-mt-[calc(var(--nav-h)+16px)] gap-8 lg:grid-cols-[230px_1fr] lg:gap-10">
+      {/* Categories: a row of pills on small screens, a sticky sidebar on large ones */}
+      <nav aria-label="Categories" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:sticky lg:top-[calc(var(--nav-h)+16px)] lg:mx-0 lg:grid lg:content-start lg:gap-7 lg:self-start lg:overflow-visible lg:p-0">
+        {GROUPS.map((g) => (
+          <div key={g} className="contents lg:grid lg:gap-1.5">
+            <p className="t-label muted hidden pb-1 lg:block">{g}</p>
+            {FILTERS.filter((f) => f.group === g).map((f) => {
+              const n = apps.filter((a) => inFilter(a, f.id)).length;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={filter === f.id}
+                  onClick={() => pick(f.id)}
+                  className="btn-ghost btn-sm shrink-0 gap-2 lg:flex lg:w-full lg:justify-between"
+                >
+                  <span>{f.label}</span>
+                  <span className="t-micro opacity-60">{n}</span>
+                </button>
+              );
+            })}
           </div>
-        )}
-      </div>
+        ))}
+      </nav>
 
-      {(filter === "all" || filter === "windows") && (
-        <p className="t-label muted pt-12">If Windows SmartScreen warns about an unknown publisher, choose More info, then Run anyway.</p>
-      )}
+      <div className="grid min-w-0 content-start gap-8">
+        {/* Search */}
+        <label className="flex items-center gap-3 rounded-full border-[1.5px] border-ink bg-card px-5 py-3 focus-within:outline-2 focus-within:outline-offset-3 focus-within:outline-blue">
+          <span aria-hidden="true" className="text-[18px] leading-none">
+            ⌕
+          </span>
+          <span className="sr-only">Search the Shipyard</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+            placeholder="Search apps, extensions, libraries and images"
+            className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
+            <button type="button" onClick={() => setQuery("")} className="t-micro muted hover:text-ink" aria-label="Clear search">
+              Clear
+            </button>
+          )}
+        </label>
+
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 className="t-h2">{q ? `Results for “${query.trim()}”` : browsing ? "Featured" : current.label}</h2>
+          <p className="t-label muted">
+            {list.length} {list.length === 1 ? "item" : "items"}
+            {q && filter !== "all" ? ` in ${current.label}` : ""}
+          </p>
+        </div>
+
+        {browsing ? (
+          <>
+            <Showcase key="showcase" apps={apps} onOpen={show} />
+            {SHELVES.map((sh) => {
+              const items = apps.filter((a) => a.kind === sh.kind);
+              return items.length ? <Shelf key={sh.kind} title={sh.title} blurb={sh.blurb} apps={items} onSeeAll={() => pick(sh.tab, true)} onOpen={show} /> : null;
+            })}
+          </>
+        ) : (
+          <>
+            {tab && !q && (list.length > 0 || tab === "macos") && <TabBanner key={`banner-${tab}`} tab={tab} apps={list} onOpen={show} />}
+
+            {/* Keyed by filter so the cards replay their entrance on every switch */}
+            <div key={filter} className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              {list.map((a, i) => (
+                <Card key={a.slug} a={a} i={i} os={os} tab={q ? undefined : tab} onOpen={() => show(a.slug)} />
+              ))}
+              {empty && (
+                <div className="store-card grid content-center justify-items-start gap-4 rounded-[24px] border-[1.5px] border-dashed border-ink p-6 sm:col-span-2 xl:col-span-3">
+                  <span aria-hidden="true" className={`grid h-16 w-16 place-items-center rounded-[18px] border-[1.5px] border-ink font-mono text-[24px] font-bold ${empty.tone}`}>
+                    {empty.mark}
+                  </span>
+                  <p className="t-h2">{empty.title}</p>
+                  <p className="voice-sm muted max-w-[52ch]">{empty.body}</p>
+                </div>
+              )}
+              {q && !list.length && (
+                <div className="grid justify-items-start gap-4 rounded-[24px] border-[1.5px] border-dashed border-ink p-6 sm:col-span-2 xl:col-span-3">
+                  <p className="t-h2">Nothing matches “{query.trim()}”</p>
+                  <p className="voice-sm muted max-w-[52ch]">Try a shorter word, or search everything instead of one category.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => setQuery("")} className="btn-ghost btn-sm">
+                      Clear search
+                    </button>
+                    {filter !== "all" && (
+                      <button type="button" onClick={() => pick("all")} className="btn-pill btn-sm">
+                        Search all of Shipyard
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {(filter === "all" || filter === "windows") && <p className="t-label muted pt-4">If Windows SmartScreen warns about an unknown publisher, choose More info, then Run anyway.</p>}
+      </div>
 
       <Dialog.Root open={!!open} onOpenChange={(o) => !o && show(null)}>
         <Dialog.Portal>
@@ -429,6 +594,6 @@ export default function Store({ apps }: { apps: StoreApp[] }) {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-    </>
+    </div>
   );
 }

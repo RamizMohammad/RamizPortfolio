@@ -9,8 +9,8 @@ export const OS_LABEL: Record<OS, string> = { windows: "Windows", macos: "macOS"
 export type StoreApp = {
   slug: string;
   name: string;
-  /** app = desktop app, vscode = VS Code extension, pip = Python library on PyPI, chrome = Chrome extension. */
-  kind: "app" | "vscode" | "pip" | "chrome";
+  /** app = desktop app, vscode = VS Code extension, pip = Python library on PyPI, chrome = Chrome extension, docker = image on Docker Hub. */
+  kind: "app" | "vscode" | "pip" | "chrome" | "docker";
   /** e.g. "Backup", "Browser extension". */
   category: string;
   /** When it ships under a company, e.g. "Loopax Technologies". */

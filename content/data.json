@@ -720,7 +720,7 @@
       "links": [
         {
           "href": "https://www.cloudide.space/",
-          "label": "buddycode.online"
+          "label": "cloudide.space"
         }
       ],
       "logo": "/images/logos/buddycode.webp",
@@ -821,7 +821,7 @@
       "links": [
         {
           "href": "https://www.desksync.space/",
-          "label": "linkium.space"
+          "label": "desksync.space"
         }
       ],
       "logo": "/images/logos/linkium.webp",
@@ -1129,8 +1129,8 @@
       "platform": "web",
       "links": [
         {
-          "href": "https://confess.mohammadramiz.in/",
-          "label": "confess.mohammadramiz.in"
+          "href": "https://www.confessapp.in/",
+          "label": "confessapp.in"
         }
       ],
       "logo": "/images/logos/confess-web.webp",
@@ -1874,6 +1874,43 @@
       ]
     },
     {
+      "slug": "vscode-ray",
+      "name": "Ray Cluster",
+      "kind": "vscode",
+      "category": "VS Code · Machine Learning",
+      "tagline": "Your Ray cluster's nodes, jobs, resources and problems, without leaving VS Code.",
+      "about": "Ray Cluster shows a Ray cluster's state inside VS Code, so you don't need a browser tab or a terminal open to know what it's doing. It reads the dashboard's HTTP API directly, needs no Python packages of its own, and uses the Ray CLI only to submit jobs and check versions.",
+      "version": "0.1.1",
+      "requires": "VS Code · a Ray cluster with a reachable dashboard",
+      "tone": "sun",
+      "download": {
+        "label": "Install from the Marketplace",
+        "file": "MohammadRamiz.vscode-ray",
+        "href": "https://marketplace.visualstudio.com/items?itemName=MohammadRamiz.vscode-ray"
+      },
+      "install": "code --install-extension MohammadRamiz.vscode-ray",
+      "links": [
+        {
+          "label": "Visual Studio Marketplace",
+          "href": "https://marketplace.visualstudio.com/items?itemName=MohammadRamiz.vscode-ray"
+        },
+        {
+          "label": "Open in VS Code",
+          "href": "vscode:extension/MohammadRamiz.vscode-ray"
+        },
+        {
+          "label": "Source on GitHub",
+          "href": "https://github.com/RamizMohammad/ray-ui"
+        }
+      ],
+      "features": [
+        "Status bar with nodes, reserved CPUs and GPUs and running jobs, coloured when something needs attention",
+        "Sidebar views for the cluster, its health, every node and every job, with logs and a stop button",
+        "Health checks for version mismatches, dead nodes, unschedulable tasks, full CPUs and low memory",
+        "Submit the open Python file as a Ray job from the editor's ▶ menu, or run the cluster doctor"
+      ]
+    },
+    {
       "slug": "leakyspanner",
       "name": "LeakySpanner",
       "kind": "pip",
@@ -1971,6 +2008,98 @@
         "Gemini-powered conversation summary",
         "Conversation flow map and session history"
       ]
+    },
+    {
+      "slug": "dockup",
+      "name": "Dockup",
+      "kind": "docker",
+      "category": "CI/CD · Docker Compose",
+      "tagline": "Push-to-deploy for Docker Compose, on your own servers.",
+      "about": "Dockup is a self-hosted CI/CD tool for Docker Compose stacks. It deploys from a git repository or a folder on the server, with live logs, rollbacks, webhooks and schedules in a web UI. One image runs as the hub or as an agent on your other servers, and agents connect out to the hub, so they need no open inbound ports.",
+      "version": "0.3.0",
+      "size": "59.9 MB",
+      "requires": "A Linux server with Docker and Docker Compose",
+      "tone": "mint",
+      "download": {
+        "label": "View on Docker Hub",
+        "file": "ramizmohammad/dockup",
+        "href": "https://hub.docker.com/r/ramizmohammad/dockup"
+      },
+      "install": "docker pull ramizmohammad/dockup:0.3.0",
+      "steps": [
+        "Run the hub with port 8100 published, and mount the Docker socket, /var/lib/dockup and /opt/stacks at the same paths inside and outside the container.",
+        "Run docker logs dockup to get the one-time setup code.",
+        "Open http://<server>:8100 and create the admin account.",
+        "To add another server, create a token under Servers → Add server, then run the same image there with the agent argument, the hub URL and that token.",
+        "Put TLS in front of the hub and back up /var/lib/dockup, including its secret key: admin access controls Docker on every connected host."
+      ],
+      "links": [
+        {
+          "label": "Docker Hub",
+          "href": "https://hub.docker.com/r/ramizmohammad/dockup"
+        },
+        {
+          "label": "GitHub Packages",
+          "href": "https://github.com/RamizMohammad/Dockup/pkgs/container/dockup"
+        },
+        {
+          "label": "Source on GitHub",
+          "href": "https://github.com/RamizMohammad/Dockup"
+        }
+      ],
+      "features": [
+        "Deploys from a git repository or a folder on the server",
+        "Live logs, rollbacks, webhooks and schedules in a web UI",
+        "One image runs as the hub or as an agent",
+        "Agents connect outbound, so they need no open inbound ports"
+      ],
+      "downloads": [
+        {
+          "label": "GitHub Container Registry",
+          "file": "ghcr.io/ramizmohammad/dockup",
+          "href": "https://github.com/RamizMohammad/Dockup/pkgs/container/dockup"
+        }
+      ]
+    },
+    {
+      "slug": "bakup-server",
+      "name": "bakup server",
+      "kind": "docker",
+      "category": "Backup · Server",
+      "tagline": "The self-hosted server your bakup clients push to.",
+      "about": "The server side of bakup, the Git-inspired backup system: clients commit snapshots offline and push them here when they are online. It stores every file once in a SHA-256 content-addressed store, deduplicated across all repositories and clients, and serves the web dashboard.",
+      "size": "24.5 MB",
+      "requires": "Docker · the bakup client on Windows or Linux",
+      "tone": "lime",
+      "download": {
+        "label": "View on Docker Hub",
+        "file": "kobraop9517/backup",
+        "href": "https://hub.docker.com/r/kobraop9517/backup"
+      },
+      "install": "docker pull kobraop9517/backup",
+      "downloads": [
+        {
+          "label": "Server (Docker Compose)",
+          "file": "docker-compose.yml",
+          "href": "https://github.com/RamizMohammad/Bakup-Release/releases/download/backup-v1.0/docker-compose.yml"
+        }
+      ],
+      "links": [
+        {
+          "label": "Docker Hub",
+          "href": "https://hub.docker.com/r/kobraop9517/backup"
+        },
+        {
+          "label": "bakup.mohammadramiz.in",
+          "href": "https://bakup.mohammadramiz.in/"
+        }
+      ],
+      "features": [
+        "Receives pushes from the bakup CLI on any machine",
+        "SHA-256 content addressing deduplicates across repositories and clients",
+        "FastAPI server with a web dashboard and token-based auth"
+      ],
+      "system": "bakup"
     }
   ]
 }

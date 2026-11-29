@@ -119,7 +119,7 @@ Sections flow dark-on-dark; the only breaks are dashed hairlines and small upper
 
 ### Projects (public — each gets a case study page at `/work/<slug>`)
 
-**BuddyCode** — `buddycode` — status: live — Web app — https://www.buddycode.online
+**BuddyCode** — `buddycode` — status: live — Web app — https://www.cloudide.space/
 A real-time collaborative code editor with syntax highlighting, multiple languages and live cursor sharing.
 Stack: Python, Flask, WebSocket, CodeMirror. Domain: Developer tools.
 - Several people edit the same file at once and see each other's cursors.
@@ -128,7 +128,7 @@ Stack: Python, Flask, WebSocket, CodeMirror. Domain: Developer tools.
 - An Android companion app runs Python code as an online compiler.
 Architecture: Browser editor (Interface) → WebSocket channel "edits" (API); Peer editor (Interface) → WebSocket channel "edits"; WebSocket channel → Flask server (API, sessions and broadcast); Flask server → Python runner (Automation, executes code) "run"; Flask server ⇢ Peer editor "broadcast" (dashed).
 
-**Linkium** — `linkium` — Desktop app — https://www.linkium.space
+**Linkium** — `linkium` — Desktop app — https://www.desksync.space/
 A cross-platform tool that connects devices for file sharing and communication.
 Stack: Python, Tkinter, WebSocket, Networking. Domain: Developer tools.
 - Pairs two devices and keeps a live connection between them.
@@ -151,7 +151,7 @@ Stack: Java, Firebase, Firestore, Cloud Functions, FCM. Domains: Apps, APIs.
 - Cloud Functions handle content moderation.
 - Push notifications through Firebase Cloud Messaging.
 
-**Confess Web** — `confess-web` — status: live — Web — https://confess.mohammadramiz.in/
+**Confess Web** — `confess-web` — status: live — Web — https://www.confessapp.in/
 The companion website for the Confess Android app, with community features.
 Stack: React, FastAPI, Firebase, Tailwind CSS. Domains: Apps, APIs.
 
