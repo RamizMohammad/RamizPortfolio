@@ -3,15 +3,17 @@
 import { useRouter } from "next/navigation";
 import { Dialog } from "radix-ui";
 import { useEffect, useMemo, useState } from "react";
+import { ask, EXAMPLES, isQuestion, type AskAction, type Hit } from "@/content/ask";
 import { profile } from "@/content/profile";
 import { publicSystems } from "@/content/systems";
 import { SECTIONS } from "./nav";
 import { switchTheme } from "./ThemeToggle";
 import { bootAscii } from "./ascii/AsciiMode";
+import { setLens } from "./lens/useLens";
 
-type Item = { group: string; label: string; hint?: string; run: () => void };
+type Item = { group: string; label: string; hint?: string; detail?: string; run: () => void };
 
-/** ⌘K / Ctrl+K: jump to any section or project, copy the email, open links. */
+/** ⌘K / Ctrl+K: jump to any section or project, copy the email, open links, or ask about my work. */
 export default function CommandPalette() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -86,7 +88,52 @@ export default function CommandPalette() {
   }, [router]);
 
   const q = query.trim().toLowerCase();
-  const shown = q ? items.filter((i) => `${i.group} ${i.label} ${i.hint ?? ""}`.toLowerCase().includes(q)) : items;
+  const filtered = q ? items.filter((i) => `${i.group} ${i.label} ${i.hint ?? ""}`.toLowerCase().includes(q)) : items;
+
+  // Ask: answered from the site's own content, in the browser (content/ask.ts).
+  const answer = useMemo(() => (q.length >= 2 ? ask(q) : null), [q]);
+  const asking = !!answer && (isQuestion(q) || filtered.length === 0);
+  const answerItems = useMemo<Item[]>(() => {
+    if (!answer) return [];
+    const close = () => setOpen(false);
+    const act = (a: AskAction): Item => ({
+      group: "Do",
+      label: a.label,
+      run: () => {
+        if (a.type === "copy") {
+          navigator.clipboard.writeText(a.text).then(
+            () => setNote("Copied"),
+            () => setNote(a.text),
+          );
+        } else if (a.type === "lens") {
+          setLens(a.lens);
+          close();
+          if (window.location.pathname !== "/") router.push("/#work");
+        } else if (a.type === "open") {
+          close();
+          window.open(a.href, "_blank", "noopener,noreferrer");
+        } else {
+          close();
+          router.push(a.href);
+        }
+      },
+    });
+    const hit = (h: Hit): Item => ({
+      group: h.kind,
+      label: h.title,
+      detail: h.snippet,
+      run: () => {
+        close();
+        if (h.external) window.open(h.href, "_blank", "noopener,noreferrer");
+        else router.push(h.href);
+      },
+    });
+    return [...answer.actions.map(act), ...answer.hits.map(hit)];
+  }, [answer, router]);
+
+  const examples: Item[] = EXAMPLES.map((e) => ({ group: "Ask", label: e, run: () => setQuery(e) }));
+  const taken = new Set(answerItems.map((i) => i.label));
+  const shown = !q ? [...examples, ...items] : asking ? [...answerItems, ...filtered.filter((i) => !taken.has(i.label))] : [...filtered, ...answerItems.filter((i) => !filtered.some((f) => f.label === i.label))];
   const current = Math.min(index, Math.max(shown.length - 1, 0));
 
   const onOpenChange = (o: boolean) => {
@@ -126,16 +173,22 @@ export default function CommandPalette() {
               setQuery(e.target.value);
               setIndex(0);
             }}
-            placeholder="Jump to…"
-            aria-label="Search sections, projects and links"
+            placeholder="Jump to… or ask about my work"
+            aria-label="Search sections, projects and links, or ask a question"
             aria-controls="palette-list"
             aria-activedescendant={shown[current] ? `palette-${current}` : undefined}
             className="t-h2 nc w-full rounded-none border-b border-ink bg-transparent px-0.5 pb-2 text-ink placeholder:text-muted focus:outline-none"
           />
+          {asking && answer?.text && (
+            <div role="status" aria-live="polite" className="grid gap-1.5 rounded-[12px] border border-line bg-card p-4">
+              <p className="t-micro muted">Answer · from this site</p>
+              <p className="nc text-[15px] leading-snug">{answer.text}</p>
+            </div>
+          )}
           <ul id="palette-list" role="listbox" aria-label="Results" className="-mx-2 max-h-[52vh] overflow-y-auto">
             {shown.map((item, i) => (
               <li
-                key={`${item.group}-${item.label}`}
+                key={`${item.group}-${item.label}-${i}`}
                 id={`palette-${i}`}
                 role="option"
                 aria-selected={i === current}
@@ -143,9 +196,12 @@ export default function CommandPalette() {
                 onClick={item.run}
                 className={`flex cursor-pointer items-baseline justify-between gap-4 rounded-[12px] px-3 py-2.5 ${i === current ? "bg-card" : ""}`}
               >
-                <span className="t-label">
-                  <span className="muted mr-3">{item.group}</span>
-                  {item.label}
+                <span className="grid min-w-0 gap-1">
+                  <span className="t-label">
+                    <span className="muted mr-3">{item.group}</span>
+                    {item.label}
+                  </span>
+                  {item.detail && <span className="nc muted line-clamp-2 text-[13px] leading-snug">{item.detail}</span>}
                 </span>
                 {item.hint && <span className="t-micro muted nc truncate">{item.hint}</span>}
               </li>
@@ -153,7 +209,7 @@ export default function CommandPalette() {
             {shown.length === 0 && <li className="t-label muted px-3 py-2.5">No matches</li>}
           </ul>
           <p role="status" className="t-micro muted">
-            {note || "↑ ↓ to choose · Enter to open · Esc to close"}
+            {note || (q ? "↑ ↓ to choose · Enter to open · Esc to close" : "Ask in plain words, or jump anywhere · ↑ ↓ Enter · Esc")}
           </p>
         </Dialog.Content>
       </Dialog.Portal>

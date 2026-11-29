@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Anton, Inter, JetBrains_Mono } from "next/font/google";
+import AskBubble from "@/components/AskBubble";
 import CommandPalette from "@/components/CommandPalette";
 import EasterEggs from "@/components/EasterEggs";
 import Cursor from "@/components/Cursor";
@@ -53,6 +54,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <SiteFooter />
         <CommandPalette />
+        <AskBubble />
         <RevealObserver />
         <Cursor />
         <AsciiMode />

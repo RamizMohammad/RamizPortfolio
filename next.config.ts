@@ -10,6 +10,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: { formats: ["image/avif", "image/webp"] },
+  experimental: { agentUpgrade: "security" },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },
