@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ask, EXAMPLES, type Answer, type AskAction, type Hit, type Mood } from "@/content/ask";
 import { profile } from "@/content/profile";
-import { findEgg } from "./EasterEggs";
+import { findEgg } from "./eggs";
 import { setLens } from "./lens/useLens";
 
 type Message = { id: number; from: "me" | "you"; text: string; answer?: Answer | null };

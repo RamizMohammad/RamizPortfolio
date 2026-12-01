@@ -5,8 +5,7 @@ import { achievements } from "@/content/achievements";
 import { stack } from "@/content/stack";
 import { publicSystems } from "@/content/systems";
 import { BANNER, FACE } from "./art";
-
-const KEY = "ramiz-ascii";
+import { ASCII_KEY as KEY } from "./events";
 const tools = Object.values(stack).flat().length;
 
 // The boot log, typed out line by line. Counts come from the content.
@@ -20,11 +19,6 @@ const BIOS = [
   "Starting portfolio.service ................. [ OK ]",
 ];
 
-/** Runs in <head>: keeps text mode on across pages for the rest of the visit. */
-export const asciiScript = `try{if(sessionStorage.getItem('${KEY}'))document.documentElement.dataset.ascii=''}catch(e){}`;
-
-/** Starts the boot from anywhere: the terminal, the command menu. */
-export const bootAscii = () => window.dispatchEvent(new Event("boot-ascii"));
 
 /**
  * Text mode. Booting plays a CRT switch-on, a BIOS log and the ASCII banner and mascot, then flips

@@ -5,7 +5,7 @@ import Words from "@/components/Words";
 import { lensTags } from "@/content/lens";
 import { profile } from "@/content/profile";
 import { timeline } from "@/content/timeline";
-import { findEgg } from "@/components/EasterEggs";
+import { findEgg } from "@/components/eggs";
 import { Filler, Milestone, Scene, type SceneKind } from "./RoadScenery";
 import SectionLabel from "./SectionLabel";
 
@@ -271,13 +271,26 @@ export default function Experience() {
     });
     const onMotion = () => schedule();
     still.addEventListener("change", onMotion);
-    build();
-    update();
-    io.observe(b);
-    ro.observe(b);
+    // Measuring the road forces a layout, so it waits until the section is near the screen
+    // instead of running during page load.
+    let started = false;
+    const near = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting || started) return;
+        started = true;
+        near.disconnect();
+        build();
+        update();
+        io.observe(b);
+        ro.observe(b);
+      },
+      { rootMargin: "100% 0px" },
+    );
+    near.observe(b);
     return () => {
       cancelAnimationFrame(raf);
       clearTimeout(idle);
+      near.disconnect();
       io.disconnect();
       ro.disconnect();
       still.removeEventListener("change", onMotion);

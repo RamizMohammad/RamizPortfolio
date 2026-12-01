@@ -1,13 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Anton, Inter, JetBrains_Mono } from "next/font/google";
-import AskBubble from "@/components/AskBubble";
-import CommandPalette from "@/components/CommandPalette";
-import EasterEggs from "@/components/EasterEggs";
-import Cursor from "@/components/Cursor";
+import LazyExtras from "@/components/LazyExtras";
 import RevealObserver from "@/components/RevealObserver";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
-import AsciiMode, { asciiScript } from "@/components/ascii/AsciiMode";
+import { asciiScript } from "@/components/ascii/events";
 import Splash, { splashScript } from "@/components/Splash";
 import { themeScript } from "@/components/ThemeToggle";
 import { lensScript } from "@/content/lens";
@@ -53,12 +50,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SiteHeader />
         {children}
         <SiteFooter />
-        <CommandPalette />
-        <AskBubble />
         <RevealObserver />
-        <Cursor />
-        <AsciiMode />
-        <EasterEggs />
+        {/* The command menu, assistant, cursor, text mode and easter eggs load once the page is idle. */}
+        <LazyExtras />
       </body>
     </html>
   );

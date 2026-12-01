@@ -8,7 +8,7 @@ import { profile } from "@/content/profile";
 import { publicSystems } from "@/content/systems";
 import { SECTIONS } from "./nav";
 import { switchTheme } from "./ThemeToggle";
-import { bootAscii } from "./ascii/AsciiMode";
+import { bootAscii } from "./ascii/events";
 import { setLens } from "./lens/useLens";
 
 type Item = { group: string; label: string; hint?: string; detail?: string; run: () => void };

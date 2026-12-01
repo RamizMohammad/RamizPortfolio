@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { publicSystems } from "@/content/systems";
-import { bootAscii } from "./ascii/AsciiMode";
+import { bootAscii } from "./ascii/events";
 
 const SESSION = [
   { cmd: "whoami", out: "mohammad-ramiz — software engineer @ moglix" },

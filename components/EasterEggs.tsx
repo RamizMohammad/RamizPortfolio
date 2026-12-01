@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { profile } from "@/content/profile";
+import { findEgg, type EggId } from "./eggs";
 
 /**
  * Easter eggs. Each one, when found, pops a toast with how many of the set you have found so far
@@ -25,14 +26,12 @@ export const EGGS = {
   night: { title: "Debugging at this hour?", body: "Same. Grab some water; the bug will still be there." },
   console: { title: "Hello, console", body: "Fellow dev spotted. Check the console for the payload." },
   wave: { title: "Hello, human", body: "You said hi to a website, and it said hi back. Manners: 100%." },
-} as const;
+} as const satisfies Record<EggId, { title: string; body: string; href?: string; cta?: string }>;
 
-export type EggId = keyof typeof EGGS;
 const KEY = "ramiz-eggs";
 const TOTAL = Object.keys(EGGS).length;
 const KONAMI = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
 
-export const findEgg = (id: EggId) => window.dispatchEvent(new CustomEvent("egg", { detail: id }));
 
 type Toast = { key: number; id: EggId; count: number; again: boolean };
 
