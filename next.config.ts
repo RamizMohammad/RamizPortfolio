@@ -10,7 +10,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: { formats: ["image/avif", "image/webp"] },
-  experimental: { agentUpgrade: "security" },
+  // Inline the CSS into the HTML so the first paint does not wait on a stylesheet request.
+  experimental: { agentUpgrade: "security", inlineCss: true },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },

@@ -142,7 +142,7 @@ html { scrollbar-color: var(--color-pink-deep) var(--color-paper); scrollbar-wid
 
 /* Wordmark entrance: each letter is cut into horizontal slices that slide in from alternate sides. */
 .slice { animation: slice-in 900ms cubic-bezier(0.2, 0.9, 0.2, 1) both; animation-delay: var(--d, 0ms) }
-@keyframes slice-in { from { transform: translateX(var(--from, 40%)); opacity: 0 } 60% { opacity: 1 } to { transform: none; opacity: 1 } }
+@keyframes slice-in { from { transform: translateX(var(--from, 40%)) } to { transform: none } }
 
 /* Stickers pop in, then bob gently. */
 .pop { animation: pop 700ms cubic-bezier(0.34, 1.56, 0.64, 1) both; animation-delay: var(--d, 0ms) }
@@ -399,19 +399,32 @@ html.custom-cursor :is(input, textarea, [contenteditable="true"]) { cursor: text
 .cursor-tag { animation: cursor-tag 300ms cubic-bezier(0.34, 1.56, 0.64, 1) }
 @keyframes cursor-tag { from { opacity: 0; transform: translateY(-50%) translateX(-6px) scale(0.6) } }
 
-/* Splash: only while html[data-splash="on"] (set before paint). The page underneath stays still
-   and unscrollable; the hero's entrance waits until the curtains have gone. */
+/* Splash: only while html[data-splash="on"] (set before paint, lifted at 2.3s by the head script).
+   It runs entirely on CSS from the first paint, so it never waits for JavaScript: the counter climbs to
+   100 over 1.1s, boot-log lines tick in as it passes them, then the paper and lime curtains sweep up.
+   The page underneath stays still and unscrollable; the hero's entrance plays once it has gone. */
 html:not([data-splash="on"]) .splash { display: none }
 html[data-splash="on"] { overflow: hidden }
 html[data-splash="on"] :is(.slice, .rise, .pop) { animation-play-state: paused }
+@property --splash-n { syntax: "<integer>"; inherits: true; initial-value: 0 }
+.splash { --splash-t: 1100ms; animation: splash-count var(--splash-t) cubic-bezier(0.3, 0.6, 0.3, 1) 150ms both }
+@keyframes splash-count { from { --splash-n: 0 } to { --splash-n: 100 } }
+.splash-count { counter-reset: splash var(--splash-n) }
+/* Three digits like a boot counter: a leading 0 that folds away the moment it reaches 100. */
+.splash-count::before { content: "0"; animation: splash-zero 1ms linear 1250ms forwards }
+@keyframes splash-zero { to { font-size: 0 } }
+.splash-count::after { content: counter(splash, decimal-leading-zero) }
+.splash-bar { width: calc(var(--splash-n) * 1%) }
+.splash-log { opacity: 0; animation: splash-log 300ms ease both; animation-delay: calc(150ms + var(--at) * 11ms) }
+@keyframes splash-log { to { opacity: 1 } }
 .splash-face { animation: splash-face 900ms cubic-bezier(0.34, 1.56, 0.64, 1) 100ms both }
 @keyframes splash-face { 0% { transform: scale(0) rotate(-25deg) } 60% { transform: scale(1.1) rotate(8deg) } 80% { transform: rotate(-4deg) } 100% { transform: none } }
-.splash-content { animation: rise 600ms cubic-bezier(0.16, 1, 0.3, 1) both }
-/* Leaving: the content drops away, then the paper curtain and the lime one behind it sweep up. */
-.splash-curtain { transition: transform 800ms cubic-bezier(0.76, 0, 0.24, 1), border-radius 800ms ease }
-.splash-leaving .splash-content { animation: none; transition: opacity 250ms ease, transform 400ms ease; opacity: 0; transform: translateY(-24px) }
-.splash-leaving .splash-ink { transform: translateY(-105%); border-radius: 0 0 50% 50% / 0 0 18% 18%; transition-delay: 150ms }
-.splash-leaving .splash-lime { transform: translateY(-105%); border-radius: 0 0 50% 50% / 0 0 18% 18%; transition-delay: 280ms }
+/* In, then out: the content drops away at 1.35s while the paper curtain, then the lime one, sweep up. */
+.splash-content { animation: rise 600ms cubic-bezier(0.16, 1, 0.3, 1) both, splash-content-out 300ms ease 1350ms forwards }
+@keyframes splash-content-out { to { opacity: 0; transform: translateY(-24px) } }
+.splash-ink { animation: splash-up 800ms cubic-bezier(0.76, 0, 0.24, 1) 1400ms forwards }
+.splash-lime { animation: splash-up 800ms cubic-bezier(0.76, 0, 0.24, 1) 1500ms forwards }
+@keyframes splash-up { to { transform: translateY(-105%); border-radius: 0 0 50% 50% / 0 0 18% 18% } }
 
 /* Stack: blocks drop onto the pile bottom-first, keys pop in once their block lands; hovering lifts one. */
 html.js .stack-pile[data-reveal] { opacity: 1; transform: none }
