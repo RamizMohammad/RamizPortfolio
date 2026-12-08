@@ -8,6 +8,7 @@ import Experience from "@/components/home/Experience";
 import Hero from "@/components/home/Hero";
 import Moments from "@/components/home/Moments";
 import { Papers, Patents } from "@/components/home/Publications";
+import Running from "@/components/home/Running";
 import Stack from "@/components/home/Stack";
 import Work from "@/components/home/Work";
 
@@ -22,6 +23,7 @@ export default function Home() {
       <Architecture />
       <Stack />
       <Activity />
+      <Running />
       <Awards />
       <Patents />
       <Papers />

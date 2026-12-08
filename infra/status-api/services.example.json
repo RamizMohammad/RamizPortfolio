@@ -1,14 +1,22 @@
 {
-  "host": "VPS",
   "proxy": { "label": "nginx", "description": "Reverse proxy, TLS and routing for every site below" },
-  "services": [
+  "servers": [
     {
-      "id": "example-api",
-      "label": "Example API",
-      "description": "What this service does, in one line",
-      "container": "the-container-name",
-      "domain": "api.example.com",
-      "kind": "api"
+      "id": "prod",
+      "system": "Ramiz Prod",
+      "label": "Ramiz Prod",
+      "description": "Main VPS",
+      "services": [
+        { "id": "confess-web", "label": "Confess Web", "container": "confess-web", "kind": "web", "description": "Confess frontend" },
+        { "id": "confess-api", "label": "Confess API", "container": "confess-api", "kind": "api", "description": "Anonymous confessions backend" }
+      ]
+    },
+    {
+      "id": "qa",
+      "system": "Ramiz QA",
+      "label": "Ramiz QA",
+      "description": "Staging and side projects",
+      "services": []
     }
   ]
 }
