@@ -1,25 +1,19 @@
-# Deploys the VPS services in infra/ — and nothing else.
+# Deploys the VPS service in infra/ — and nothing else.
 #
 # 1. Runs only when a push to the live branch touches infra/ (or when started by hand).
 # 2. Syncs infra/ onto its own branch, infra-deploy, with the folder's contents at the root.
-# 3. Connects to the VPS over SSH, checks out that exact commit there and rebuilds the services
-#    that changed (infra/deploy.sh does the rebuilding).
+# 3. On the VPS, moves the checkout in /home/ramiz-qa/Projects/RamizPortfolio to that commit,
+#    rebuilds status-api and waits for its health check.
 #
-# One-time setup (secrets, server folder) is in infra/README.md.
-name: Deploy infra
+# One-time setup is in infra/README.md.
+name: Deploy infra to VPS
 
 on:
   push:
     branches: [Production_v2]
     paths: ["infra/**"]
   workflow_dispatch:
-    inputs:
-      services:
-        description: "Folders under infra/ to rebuild, space separated. Empty rebuilds all of them."
-        required: false
-        default: ""
 
-# One deploy at a time; a newer push waits instead of cancelling a half-finished rebuild.
 concurrency:
   group: infra-deploy
   cancel-in-progress: false
@@ -36,43 +30,15 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.split.outputs.sha }}
-      services: ${{ steps.changed.outputs.services }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Work out which services changed
-        id: changed
-        env:
-          BEFORE: ${{ github.event.before }}
-          REQUESTED: ${{ inputs.services }}
-        run: |
-          set -euo pipefail
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-            list="$REQUESTED"
-          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            # infra/<service>/... -> <service>. A change to a file directly in infra/ (deploy.sh,
-            # the README) leaves the list empty, which rebuilds everything.
-            list=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" -- infra | awk -F/ 'NF > 2 { print $2 }' | sort -u | tr '\n' ' ')
-          else
-            list=""
-          fi
-          # These names end up in a command on the server, so only plain folder names get through.
-          read -ra names <<< "$list"
-          for s in "${names[@]}"; do
-            [[ "$s" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::Bad service name: $s"; exit 1; }
-          done
-          list="${names[*]}"
-          echo "services=$list" >> "$GITHUB_OUTPUT"
-          echo "Services to rebuild: ${list:-all}"
-
       - name: Split infra/ onto ${{ env.DEPLOY_BRANCH }}
         id: split
         run: |
           set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           sha=$(git subtree split --prefix=infra)
           # The branch is derived from infra/ alone, so it is always safe to overwrite.
           git push --force origin "$sha:refs/heads/$DEPLOY_BRANCH"
@@ -85,63 +51,85 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Check the deploy secrets
-        env:
-          HOST: ${{ secrets.VPS_HOST }}
-          USER: ${{ secrets.VPS_USER }}
-          KEY: ${{ secrets.VPS_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
-        run: |
-          missing=""
-          [ -n "$HOST" ] || missing="$missing VPS_HOST"
-          [ -n "$USER" ] || missing="$missing VPS_USER"
-          [ -n "$KEY" ] || missing="$missing VPS_SSH_KEY"
-          [ -n "$KNOWN_HOSTS" ] || missing="$missing VPS_KNOWN_HOSTS"
-          if [ -n "$missing" ]; then
-            echo "::error::Missing repository secrets:$missing (see infra/README.md)"
-            exit 1
-          fi
+      - name: Setup SSH Agent
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.VPS }}
 
-      - name: Set up SSH
-        env:
-          KEY: ${{ secrets.VPS_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          # Pinned host key: the job refuses to talk to a server it doesn't recognise.
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Add VPS to known hosts
+        run: ssh-keyscan -H ${{ secrets.VPS_IP }} >> ~/.ssh/known_hosts
 
-      - name: Pull ${{ env.DEPLOY_BRANCH }} and rebuild
+      - name: Pull ${{ env.DEPLOY_BRANCH }} and rebuild status-api
+        shell: bash
         env:
-          HOST: ${{ secrets.VPS_HOST }}
-          USER: ${{ secrets.VPS_USER }}
-          PORT: ${{ secrets.VPS_PORT }}
-          DIR: ${{ vars.VPS_INFRA_DIR || '/opt/portfolio-infra' }}
-          REPO_URL: https://github.com/${{ github.repository }}.git
           SHA: ${{ needs.sync.outputs.sha }}
-          SERVICES: ${{ needs.sync.outputs.services }}
+          REPO_URL: https://github.com/${{ github.repository }}.git
         run: |
-          set -euo pipefail
-          read -ra services <<< "$SERVICES"
-          ssh -i ~/.ssh/deploy_key -p "${PORT:-22}" -o BatchMode=yes -o StrictHostKeyChecking=yes \
-            "$USER@$HOST" bash -s -- "$DIR" "$DEPLOY_BRANCH" "$REPO_URL" "$SHA" "${services[@]}" <<'REMOTE'
-          set -euo pipefail
-          dir=$1 branch=$2 url=$3 sha=$4
-          shift 4
-          if [ ! -d "$dir/.git" ]; then
-            echo "First deploy: cloning $branch into $dir"
-            git clone --quiet --branch "$branch" --single-branch "$url" "$dir"
-          fi
-          cd "$dir"
-          git fetch --quiet origin "$branch"
-          # Exactly the commit this run synced. Untracked files (.env, services.json) are left alone.
-          git reset --hard --quiet "$sha"
-          echo "Checked out $(git log -1 --format='%h %s')"
-          exec ./deploy.sh "$@"
-          REMOTE
+          ssh ${{ secrets.VPS_USER }}@${{ secrets.VPS_IP }} bash -s -- "$SHA" "$DEPLOY_BRANCH" "$REPO_URL" <<'EOF'
+          set -uo pipefail
 
-      - name: Clean up the key
-        if: always()
-        run: rm -f ~/.ssh/deploy_key
+          SHA=$1
+          BRANCH=$2
+          REPO_URL=$3
+          ROOT_DIR=/home/ramiz-qa/Projects/RamizPortfolio
+          APP_DIR=$ROOT_DIR/status-api
+          CONTAINER=infra-status
+
+          # ---------- helpers ----------
+          wait_healthy() {
+            local stable=0 S=missing
+            for i in $(seq 1 40); do
+              S=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$CONTAINER" 2>/dev/null || echo missing)
+              echo "  [$i] $CONTAINER: $S"
+              case "$S" in
+                healthy) return 0 ;;
+                unhealthy|exited|dead) return 1 ;;
+                running)
+                  stable=$((stable+1))
+                  if [ "$stable" -ge 5 ]; then return 0; fi ;;
+                *) stable=0 ;;
+              esac
+              sleep 3
+            done
+            echo "  timed out ($S)"
+            return 1
+          }
+
+          fail() {
+            echo "!!! $1"
+            echo "===> Last logs"
+            docker compose logs --tail=30 --no-color 2>&1 || true
+            exit 1
+          }
+
+          # ---------- 1. Pull infra-deploy ----------
+          mkdir -p "$ROOT_DIR" && cd "$ROOT_DIR" || { echo "!!! Can't open $ROOT_DIR"; exit 1; }
+          if [ ! -d .git ]; then
+            # First deploy. Works in a folder that already has files (e.g. .env): untracked files
+            # stay as they are.
+            echo "===> First deploy: setting up the checkout in $ROOT_DIR"
+            git init -q && git remote add origin "$REPO_URL" || { echo "!!! git init"; exit 1; }
+          fi
+          echo "===> Pulling $BRANCH"
+          { git fetch -q origin "$BRANCH" && git reset -q --hard "$SHA"; } || { echo "!!! git pull"; exit 1; }
+          echo "     now at $(git log -1 --format='%h %s')"
+
+          # ---------- 2. Server-only settings ----------
+          cd "$APP_DIR" || { echo "!!! $APP_DIR missing after pull"; exit 1; }
+          for f in .env services.json; do
+            # Without these, Docker would mount an empty directory in place of the file.
+            [ -f "$f" ] || { echo "!!! $APP_DIR/$f is missing: copy it from the .example file and fill it in"; exit 1; }
+          done
+
+          # ---------- 3. Build and start ----------
+          echo "===> Building image"
+          docker compose build --progress=plain || fail "build failed"
+          echo "===> Starting container"
+          docker compose up -d --remove-orphans || fail "start failed"
+          echo "===> Waiting for health"
+          wait_healthy || fail "$CONTAINER is not healthy"
+
+          docker compose ps
+          docker image prune -f
+          echo "===> Deployment completed successfully"
+          EOF
