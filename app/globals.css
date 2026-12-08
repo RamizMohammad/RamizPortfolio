@@ -644,8 +644,41 @@ html.js [data-reveal].in [data-days] { clip-path: inset(0); transition: clip-pat
 .infra-wire { background: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.35) 0 6px, transparent 6px 12px); background-size: 24px 1px; animation: infra-wire 1.2s linear infinite }
 @keyframes infra-wire { to { background-position: 24px 0 } }
 html[data-paused] :is(.infra-led, .infra-wire) { animation-play-state: paused }
-/* The home page's server and Shipyard rows scroll sideways with a slim bar. */
-:is(.server-row, .ship-row) { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--color-ink) 35%, transparent) transparent; scroll-padding-inline: 2px; padding-inline: 2px; padding-top: 6px }
+/* Home "Live & shipped" banners. */
+.banner { transition: transform 300ms cubic-bezier(0.2, 0.9, 0.2, 1) }
+.banner:hover { transform: translateY(-4px) }
+.infra-grid {
+  background-image: linear-gradient(rgb(255 255 255 / 0.04) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.04) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse at 70% 0%, #000 20%, transparent 75%);
+}
+/* Shipyard: icons fly out of the depth towards the viewer, staggered so one is always on its way. */
+.ship-glow { background: radial-gradient(circle at 50% 50%, rgb(124 92 255 / 0.45), transparent 60%), radial-gradient(circle at 50% 50%, rgb(212 242 91 / 0.12), transparent 30%) }
+.ship-space { perspective: 520px; perspective-origin: 50% 50%; z-index: 0 }
+.ship-title { z-index: 1 }
+/* A soft dark pool behind the title keeps it readable as icons pass behind it. */
+.ship-title::before { content: ""; position: absolute; inset: -40px -60px; z-index: -1; background: radial-gradient(closest-side, rgb(21 16 51 / 0.85), transparent); pointer-events: none }
+.ship-icon {
+  --t: 13s;
+  position: absolute; left: 50%; top: 50%; margin: -32px 0 0 -32px;
+  opacity: 0;
+  animation: ship-fly var(--t) linear infinite;
+  animation-delay: calc(var(--i) * var(--t) / var(--n) * -1);
+  will-change: transform, opacity;
+}
+@keyframes ship-fly {
+  0% { transform: translate3d(calc(var(--x) * 260px), calc(var(--y) * 130px), -1600px) rotate(calc(var(--x) * -12deg)); opacity: 0 }
+  25% { opacity: 1 }
+  80% { opacity: 1 }
+  100% { transform: translate3d(calc(var(--x) * 340px), calc(var(--y) * 190px), 300px) rotate(calc(var(--x) * 12deg)); opacity: 0 }
+}
+html[data-paused] .ship-icon { animation-play-state: paused }
+@media (prefers-reduced-motion: reduce) {
+  .ship-icon {
+    animation: none; opacity: 0.9;
+    transform: translate(calc(cos(calc(var(--i) / var(--n) * 360deg)) * 210px), calc(sin(calc(var(--i) / var(--n) * 360deg)) * 140px)) scale(0.7);
+  }
+}
 @media (prefers-reduced-motion: reduce) { .infra-led, .infra-wire { animation: none } }
 
 /* ---------------------------------------------------------------- performance
