@@ -35,10 +35,10 @@ function Odometer({ value }: { value: number }) {
   const digits = String(value).split("");
   const now = String(shown).padStart(digits.length, "0").slice(-digits.length);
   return (
-    <span className="odo" aria-hidden="true">
+    <span className="visits-odo" aria-hidden="true">
       {digits.map((_, i) => (
-        <span key={i} className="odo-wheel">
-          <span className="odo-strip" style={{ transform: `translateY(-${Number(now[i]) * 10}%)`, transitionDelay: `${(digits.length - i) * 90}ms` }}>
+        <span key={i} className="visits-wheel">
+          <span className="visits-strip" style={{ transform: `translateY(-${Number(now[i]) * 10}%)`, transitionDelay: `${(digits.length - i) * 90}ms` }}>
             {"0123456789".split("").map((d) => (
               <span key={d}>{d}</span>
             ))}
@@ -99,14 +99,14 @@ export default function VisitorCount() {
       {mine ? (
         <>
           <span>You&rsquo;re visitor</span>
-          <span className="odo-chip">
+          <span className="visits-chip">
             #<Odometer value={mine} />
           </span>
           {mine !== visits.visitors && <span className="muted">of {total} so far</span>}
         </>
       ) : (
         <>
-          <span className="odo-chip">
+          <span className="visits-chip">
             <Odometer value={visits.visitors} />
           </span>
           <span className="muted">visitors so far</span>
