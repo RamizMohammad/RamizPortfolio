@@ -14,7 +14,9 @@ visitors never reach Beszel directly.
 
 ## Set up on the VPS
 
-1. **Copy this folder to the server**, for example to `/opt/infra-status`.
+1. **Get it onto the server.** Deploys are automatic: pushing changes under `infra/` to
+   `Production_v2` syncs this folder to the server and rebuilds it. See [infra/README.md](../README.md)
+   for the one-time setup. The service lives in `/opt/portfolio-infra/status-api`.
 
 2. **Make a Beszel user for it.** In the Beszel hub, add a user with read access to the VPS system.
    A read-only user is enough, if your Beszel version offers one. Put its login in `.env`:
@@ -41,7 +43,8 @@ visitors never reach Beszel directly.
    Leave out anything you don't want public, such as admin panels or databases. Unlisted containers
    are never shown.
 
-4. **Start it.** It joins the existing `proxy_network` and publishes no ports:
+4. **Start it.** The deploy workflow does this for you. To do it by hand, run `../deploy.sh status-api`
+   or the commands below. The service joins the existing `proxy_network` and publishes no ports.
 
    ```bash
    docker compose up -d --build

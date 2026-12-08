@@ -1,0 +1,3 @@
+# Server-only settings: they live on the VPS next to the checkout and are never committed.
+.env
+services.json
