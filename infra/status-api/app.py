@@ -6,13 +6,19 @@ listed in services.json, the machine's health and, for each service listed under
 container is running and how much CPU and memory it uses. Nothing else leaves the server: no IPs,
 ports, environment, images or containers that are not listed.
 
+It also keeps the site's visitor count: POST /visit from a browser on the site counts a new visitor
+once and returns the total. Only the number is stored; nothing about the visitor is.
+
 Standard library only, so the image stays tiny and there is nothing to keep patched but Python.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import re
+import secrets
 import threading
 import time
 import urllib.error
@@ -30,6 +36,11 @@ SERVICES_FILE = os.environ.get("SERVICES_FILE", "/config/services.json")
 CACHE_SECONDS = float(os.environ.get("CACHE_SECONDS", "20"))
 ALLOW_ORIGINS = {o.strip() for o in os.environ.get("ALLOW_ORIGINS", "https://www.mohammadramiz.in,https://mohammadramiz.in").split(",") if o.strip()}
 PORT = int(os.environ.get("PORT", "8080"))
+
+# Visitor count: a single number in a small JSON file on a Docker volume.
+DATA_DIR = os.environ.get("DATA_DIR", "/data")
+VISITORS_START = int(os.environ.get("VISITORS_START", "0") or 0)
+BOTS = re.compile(r"bot|crawl|spider|slurp|preview|headless|lighthouse|pagespeed|monitor|curl|wget|python|httpclient|scrapy", re.I)
 
 _lock = threading.Lock()
 _cache: dict = {"at": 0.0, "body": None}
@@ -171,6 +182,51 @@ def snapshot() -> tuple[int, bytes]:
             return 503, json.dumps({"error": "status unavailable"}).encode()
 
 
+_visits_lock = threading.Lock()
+_visits: dict = {"count": None}
+# Who was counted in the last day, as salted hashes held only in memory, so one person reloading
+# doesn't count twice even if their browser forgets them. The salt is new on every start.
+_recent: dict[str, float] = {}
+_salt = secrets.token_bytes(16)
+VISITS_FILE = os.path.join(DATA_DIR, "visitors.json")
+
+
+def _visit_count() -> int:
+    if _visits["count"] is None:
+        try:
+            with open(VISITS_FILE, encoding="utf-8") as f:
+                _visits["count"] = max(int(json.load(f)["count"]), VISITORS_START)
+        except (OSError, ValueError, KeyError):
+            _visits["count"] = VISITORS_START
+    return _visits["count"]
+
+
+def record_visit(new: bool, who: str) -> dict:
+    """Counts a first visit (once per person per day) and returns the total and, if counted, its number."""
+    with _visits_lock:
+        count = _visit_count()
+        you = None
+        now = time.time()
+        for k, at in list(_recent.items()):
+            if now - at > 86400:
+                del _recent[k]
+        key = hashlib.sha256(_salt + who.encode()).hexdigest()[:16]
+        if new and key not in _recent:
+            count += 1
+            you = count
+            _recent[key] = now
+            _visits["count"] = count
+            try:
+                os.makedirs(DATA_DIR, exist_ok=True)
+                tmp = VISITS_FILE + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump({"count": count}, f)
+                os.replace(tmp, VISITS_FILE)
+            except OSError as e:
+                print(f"infra-status: can't save the visitor count: {e}", flush=True)
+        return {"visitors": count, "you": you}
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "infra-status"
     sys_version = ""
@@ -184,7 +240,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_OPTIONS(self) -> None:  # noqa: N802
         self.send_response(204)
         self._cors()
-        self.send_header("Access-Control-Allow-Methods", "GET")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.send_header("Access-Control-Max-Age", "86400")
         self.end_headers()
 
@@ -206,6 +263,32 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def do_POST(self) -> None:  # noqa: N802
+        if self.path.split("?")[0] != "/visit":
+            self.send_response(404)
+            self.end_headers()
+            return
+        # Only the site itself counts visits, and bots never do.
+        if self.headers.get("Origin", "") not in ALLOW_ORIGINS:
+            self.send_response(403)
+            self.end_headers()
+            return
+        try:
+            length = min(int(self.headers.get("Content-Length") or 0), 1024)
+            body = json.loads(self.rfile.read(length) or b"{}")
+        except (ValueError, json.JSONDecodeError):
+            body = {}
+        bot = bool(BOTS.search(self.headers.get("User-Agent", "")))
+        who = (self.headers.get("X-Real-IP") or self.headers.get("X-Forwarded-For", "").split(",")[0].strip() or self.client_address[0]) + "|" + self.headers.get("User-Agent", "")
+        out = json.dumps(record_visit(bool(body.get("new")) and not bot, who)).encode()
+        self.send_response(200)
+        self._cors()
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(out)))
+        self.end_headers()
+        self.wfile.write(out)
 
     def log_message(self, *args) -> None:  # the proxy already logs requests
         pass

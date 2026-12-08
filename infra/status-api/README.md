@@ -74,6 +74,13 @@ visitors never reach Beszel directly.
            limit_except GET OPTIONS { deny all; }
            proxy_pass http://infra-status:8080/status;
        }
+       # The visitor counter
+       location = /visit {
+           limit_except POST OPTIONS { deny all; }
+           client_max_body_size 1k;
+           proxy_set_header X-Real-IP $remote_addr;
+           proxy_pass http://infra-status:8080/visit;
+       }
        location / { return 404; }
    }
    ```
@@ -86,7 +93,24 @@ visitors never reach Beszel directly.
    NEXT_PUBLIC_INFRA_URL=https://infra-api.mohammadramiz.in/status
    ```
 
-   Until this is set, `/infra` shows a "not connected yet" card instead of live data.
+   Until this is set, `/infra` shows a "not connected yet" card instead of live data. The visitor
+   counter in the footer uses the same address with `/visit` in place of `/status`, so it needs no
+   setting of its own.
+
+## Visitor counter
+
+`POST /visit` counts a visitor and returns `{"visitors": total, "you": number-or-null}`. The site
+sends it once per browser tab, and remembers the visitor's number in their browser so they're only
+counted the first time.
+
+- **Only real visitors on the site count.** Requests from other origins get a 403. Bots, crawlers,
+  Lighthouse and command-line clients are recognised by their user agent and not counted. The same
+  connection and browser only counts once a day, even in a private window.
+- **Nothing about visitors is stored.** The once-a-day check keeps salted hashes in memory only. The
+  only thing written to disk is the total, in `visitors.json` on the `visits` Docker volume, so it
+  survives rebuilds.
+- **To start from your analytics total so far,** set `VISITORS_START` in `.env`. The count never
+  goes below it.
 
 ## Check it
 

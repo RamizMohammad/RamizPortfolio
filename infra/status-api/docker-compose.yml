@@ -11,8 +11,13 @@ services:
     env_file: .env
     volumes:
       - ./services.json:/config/services.json:ro
+      # The visitor count; a named volume, so it survives rebuilds.
+      - visits:/data
     networks:
       - proxy_network
+
+volumes:
+  visits:
 
 networks:
   proxy_network:
