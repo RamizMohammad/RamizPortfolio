@@ -117,7 +117,10 @@ jobs:
           # ---------- 2. Server-only settings ----------
           cd "$APP_DIR" || { echo "!!! $APP_DIR missing after pull"; exit 1; }
           for f in .env services.json; do
-            # Without these, Docker would mount an empty directory in place of the file.
+            # Without these, Docker mounts an empty directory in place of the file.
+            if [ -d "$f" ]; then
+              echo "!!! $APP_DIR/$f is a folder (Docker made it when the file was missing): rm -r it, then create the file"; exit 1
+            fi
             [ -f "$f" ] || { echo "!!! $APP_DIR/$f is missing: copy it from the .example file and fill it in"; exit 1; }
           done
 
