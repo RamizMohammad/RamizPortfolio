@@ -7,6 +7,7 @@ import { ask, EXAMPLES, type Answer, type AskAction, type Hit, type Mood } from 
 import { profile } from "@/content/profile";
 import { findEgg } from "./eggs";
 import { setLens } from "./lens/useLens";
+import { useServerMood } from "./serverMood";
 
 type Message = { id: number; from: "me" | "you"; text: string; answer?: Answer | null };
 type Particle = { id: number; char: string; color?: string; x: number; dx: number; r: number; d: number };
@@ -24,6 +25,8 @@ const CONFETTI = ["#f47a9a", "#d4f25b", "#2f5bea", "#ffcf3a", "#b9a6f5", "#5fd3a
 
 const AVATAR = { src: "/images/ramiz-avatar.webp", alt: `Cartoon avatar of ${profile.name}` };
 const SEEN = "ask-hint-seen";
+/** The mascot says how the servers are doing once per tab (and again whenever something breaks). */
+const SAID = "mascot-said";
 /** What people call me: "Ramiz". */
 const WHO = profile.lastName || profile.firstName;
 
@@ -41,6 +44,8 @@ export default function AskBubble() {
   const [react, setReact] = useState<{ mood: Mood; n: number } | null>(null);
   const [particles, setParticles] = useState<Particle[]>([]);
   const seq = useRef(0);
+  const server = useServerMood();
+  const [say, setSay] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
 
@@ -58,6 +63,29 @@ export default function AskBubble() {
       window.clearTimeout(hide);
     };
   }, []);
+
+  // Say how the servers are doing: once per tab, after the "Ask me anything" nudge has had its turn,
+  // and right away whenever something goes down.
+  useEffect(() => {
+    if (!server) return;
+    let said = "";
+    try {
+      said = sessionStorage.getItem(SAID) || "";
+    } catch {}
+    const key = `${server.mood}:${server.line}`;
+    if (said === key || (said && server.mood !== "worried")) return;
+    const show = window.setTimeout(() => {
+      setSay(server.line);
+      try {
+        sessionStorage.setItem(SAID, key);
+      } catch {}
+    }, server.mood === "worried" ? 1500 : 14000);
+    const hide = window.setTimeout(() => setSay(""), server.mood === "worried" ? 11500 : 22000);
+    return () => {
+      window.clearTimeout(show);
+      window.clearTimeout(hide);
+    };
+  }, [server]);
 
   useEffect(() => {
     if (!open) return;
@@ -255,7 +283,16 @@ export default function AskBubble() {
       )}
 
       <div className="relative">
-        {hint && !open && (
+        {say && !open && (
+          <button
+            type="button"
+            onClick={() => router.push("/infra")}
+            className="ask-hint t-label absolute bottom-[calc(100%+10px)] right-0 w-max max-w-[min(300px,calc(100vw-40px))] rounded-[16px] rounded-br-[4px] border-[1.5px] border-ink bg-card px-3.5 py-2 text-left normal-case text-ink"
+          >
+            {say} <span className="whitespace-nowrap underline">Live infra →</span>
+          </button>
+        )}
+        {hint && !say && !open && (
           <button
             type="button"
             onClick={toggle}
@@ -271,12 +308,28 @@ export default function AskBubble() {
           aria-controls="ask-panel"
           aria-label={open ? "Close the assistant" : "Ask about my work"}
           data-cursor="ask"
-          className="ask-button group relative grid h-16 w-16 place-items-center rounded-full border-[1.5px] border-ink bg-pink shadow-[3px_3px_0_var(--color-ink)] transition-transform hover:-translate-y-0.5 active:translate-y-0"
+          className={`ask-button group relative grid h-16 w-16 place-items-center rounded-full border-[1.5px] border-ink bg-pink shadow-[3px_3px_0_var(--color-ink)] transition-transform hover:-translate-y-0.5 active:translate-y-0 ${server ? `mascot-${server.mood}` : ""}`}
         >
           <span key={react?.n ?? 0} className={`block h-full w-full ${react ? `ask-${react.mood}` : ""}`}>
             <Image src={AVATAR.src} alt={AVATAR.alt} width={64} height={64} className="h-full w-full rounded-full object-cover" />
           </span>
           <span className="t-micro absolute -left-1.5 -top-1.5 rounded-full border-[1.5px] border-ink bg-lime px-1.5 py-0.5 text-[#121016]">{open ? "✕" : "Ask"}</span>
+          {server && !open && (
+            <>
+              <span className="mascot-badge absolute -bottom-1 -left-1 grid h-6 w-6 place-items-center rounded-full border-[1.5px] border-ink bg-card text-[13px]" title={`Servers: ${server.label.toLowerCase()}`} aria-hidden="true">
+                {server.badge}
+              </span>
+              {server.mood === "sleepy" && (
+                <span className="mascot-zzz pointer-events-none absolute -right-1 -top-3" aria-hidden="true">
+                  <span>z</span>
+                  <span>z</span>
+                  <span>z</span>
+                </span>
+              )}
+              {server.mood === "hot" && <span className="mascot-drop pointer-events-none absolute right-0 top-1 text-[14px]" aria-hidden="true">💧</span>}
+              <span className="sr-only">Servers: {server.line}</span>
+            </>
+          )}
         </button>
       </div>
     </div>

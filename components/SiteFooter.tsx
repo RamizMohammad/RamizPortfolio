@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { profile } from "@/content/profile";
 import { BackToTop, ConsoleHello, LocalTime } from "./FooterExtras";
+import VisitorCount from "./VisitorCount";
 
 // Rendered at build time, so this is the date the site was last built.
 const built = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -16,6 +17,7 @@ export default function SiteFooter() {
           <p className="t-label muted">
             Greater Noida, India · <LocalTime /> · <span className="text-pink-deep">open to work</span>
           </p>
+          <VisitorCount />
         </div>
         <div className="flex flex-wrap gap-3 md:justify-end">
           <a href={`mailto:${profile.email}`} className="btn-pill">Email me</a>
