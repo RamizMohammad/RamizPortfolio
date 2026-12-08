@@ -130,7 +130,7 @@ export default function Moments() {
                         {m.place}
                       </p>
                       <p className="t-h2 !text-[24px]">{m.title}</p>
-                      {m.caption && <p className="text-[15px] leading-snug text-muted">{m.caption}</p>}
+                      {m.caption && <p className="moment-cap text-[15px] leading-snug text-muted">{m.caption}</p>}
                     </figcaption>
                   </figure>
                   {/* Date pin, sitting on the line */}
