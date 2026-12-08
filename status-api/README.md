@@ -2,7 +2,7 @@
 
 The live feed behind [mohammadramiz.in/infra](https://www.mohammadramiz.in/infra). It is a small
 Python service, standard library only, that runs on the VPS next to the Beszel hub. It reads Beszel's
-API over the internal Docker network and serves one cached JSON document containing:
+API over the internal Docker network and serves one cached JSON document containing, for each server you list:
 
 - **Host:** name, online status, uptime, CPU, memory, disk and load.
 - **Services:** for each service you list in `services.json`, whether its container is running
@@ -29,19 +29,29 @@ visitors never reach Beszel directly.
    the port it serves on inside the container. This is not the 9000 you published on the host.
 
 3. **List what the page should show** in `services.json`, starting from `services.example.json`.
-   Use one entry per service:
+   Add one entry under `servers` per machine, and under each one, the services to show from it:
 
-   | Field | What |
+   | Server field | What |
+   | --- | --- |
+   | `id` | Unique, stable key; also the link anchor, e.g. `/infra#server-prod` |
+   | `system` | The machine's name exactly as Beszel shows it, e.g. `Ramiz Prod` |
+   | `label` | Optional: the name shown on the site (defaults to the Beszel name) |
+   | `description` | Optional: one line under the name |
+   | `proxy` | Optional: this machine's own `{ "label", "description" }`, or `null` to hide nginx |
+   | `services` | The services to show from this machine (can be empty) |
+
+   | Service field | What |
    | --- | --- |
    | `id` | Unique, stable key |
    | `label` | Name shown on the page |
-   | `container` | The container name, exactly as Beszel shows it under Containers |
+   | `container` | The container name, exactly as Beszel shows it under Containers on that machine |
    | `domain` | Optional: the public hostname nginx serves it on |
    | `kind` | `web`, `api`, `db`, `worker`, `bot` or `monitoring`; picks the chip colour |
    | `description` | One line, shown when there is no domain |
 
    Leave out anything you don't want public, such as admin panels or databases. Unlisted containers
-   are never shown.
+   are never shown. The older one-server format (`host` and `services` at the top level, with
+   `BESZEL_SYSTEM` naming the machine) still works.
 
 4. **Start it.** The deploy workflow does this for you. To do it by hand, run the commands below.
    The service joins the existing `proxy_network` and publishes no ports.
