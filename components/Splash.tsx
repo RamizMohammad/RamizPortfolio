@@ -8,6 +8,8 @@ import { timeline } from "@/content/timeline";
 const KEY = "ramiz-splash";
 /** When the curtains have cleared, in ms from navigation start. Matches the CSS timings in globals.css. */
 const END = 2300;
+/** When the curtains start to lift and the hero's entrance starts playing behind them. */
+const LIFT = 1400;
 
 // The boot log: each line ticks in as the counter passes its threshold. Counts come from the content.
 const LOG = [
@@ -22,7 +24,7 @@ const LOG = [
  * Runs in <head> before first paint: the splash shows once per visit, never with reduced motion.
  * It hands over to the page at a fixed time even if the page's JavaScript is slow or never runs.
  */
-export const splashScript = `try{var d=document.documentElement;if(!sessionStorage.getItem('${KEY}')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){d.dataset.splash='on';sessionStorage.setItem('${KEY}','1');setTimeout(function(){if(d.dataset.splash==='on')d.dataset.splash='done'},${END})}}catch(e){}`;
+export const splashScript = `try{var d=document.documentElement;if(!sessionStorage.getItem('${KEY}')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){d.dataset.splash='on';sessionStorage.setItem('${KEY}','1');setTimeout(function(){if(d.dataset.splash==='on')d.dataset.splash='lift'},${LIFT});setTimeout(function(){if(d.dataset.splash!=='done')d.dataset.splash='done'},${END})}}catch(e){}`;
 
 /**
  * A short boot screen: the mascot pops in, a counter runs to 100 while boot-log lines tick off, then
@@ -36,7 +38,7 @@ export default function Splash() {
     const root = document.documentElement;
     if (root.dataset.splash !== "on") return;
     const skip = () => {
-      if (root.dataset.splash === "on") root.dataset.splash = "done";
+      if (root.dataset.splash !== "done") root.dataset.splash = "done";
     };
     window.addEventListener("pointerdown", skip, { once: true });
     window.addEventListener("keydown", skip, { once: true });
