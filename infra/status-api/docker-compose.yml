@@ -1,5 +1,8 @@
 # Runs next to the Beszel hub on the existing proxy_network, so it reaches Beszel by name and nginx
 # reaches it by name. It publishes no ports of its own.
+# A fixed project name, so the container is the same one whichever folder this runs from.
+name: infra-status
+
 services:
   infra-status:
     build: .
