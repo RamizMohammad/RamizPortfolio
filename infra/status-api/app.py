@@ -1,8 +1,8 @@
 """
 infra-status: the public face of the VPS for mohammadramiz.in/infra.
 
-Reads the Beszel hub (PocketBase API) over the internal Docker network and serves one small,
-cached JSON document: the host's health and, for each service listed in services.json, whether its
+Reads the Beszel hub (PocketBase API) and serves one small, cached JSON document: for each server
+listed in services.json, the machine's health and, for each service listed under it, whether its
 container is running and how much CPU and memory it uses. Nothing else leaves the server: no IPs,
 ports, environment, images or containers that are not listed.
 
@@ -69,56 +69,89 @@ def _num(v, digits: int = 1):
         return None
 
 
-def _snapshot() -> dict:
-    with open(SERVICES_FILE, encoding="utf-8") as f:
-        config = json.load(f)
-
-    _login()
-    systems = _records("systems")
-    system = next((s for s in systems if BESZEL_SYSTEM in (s.get("name"), s.get("id"))), None) if BESZEL_SYSTEM else (systems[0] if systems else None)
-    if system is None:
-        raise RuntimeError("Beszel has no matching system")
-
-    info = system.get("info") or {}
-    # The newest one-minute container sample for this system.
-    latest = _records("container_stats", filter=f"system='{system['id']}' && type='1m'", sort="-created", perPage="1")
-    stats = {c.get("n"): c for c in (latest[0].get("stats") or [])} if latest else {}
-    sampled = latest[0].get("created") if latest else None
-    host_up = system.get("status") == "up"
-
-    services = []
-    for s in config.get("services", []):
-        c = stats.get(s.get("container"))
-        status = "up" if c else ("down" if stats and host_up else "unknown")
-        services.append(
-            {
-                "id": s["id"],
-                "label": s.get("label", s["id"]),
-                "description": s.get("description", ""),
-                "kind": s.get("kind", "service"),
-                "domain": s.get("domain"),
-                "status": status,
-                "cpu": _num(c.get("c")) if c else None,
-                "memoryMb": _num(c.get("m"), 0) if c else None,
-            }
-        )
-
-    load = info.get("la") or [info.get("l1"), info.get("l5"), info.get("l15")]
+def _service(s: dict, stats: dict, host_up: bool) -> dict:
+    c = stats.get(s.get("container"))
+    status = "up" if c else ("down" if stats and host_up else "unknown")
     return {
-        "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "id": s["id"],
+        "label": s.get("label", s["id"]),
+        "description": s.get("description", ""),
+        "kind": s.get("kind", "service"),
+        "domain": s.get("domain"),
+        "status": status,
+        "cpu": _num(c.get("c")) if c else None,
+        "memoryMb": _num(c.get("m"), 0) if c else None,
+    }
+
+
+def _server(entry: dict, systems: list[dict], fallback_proxy: dict | None) -> dict:
+    """One machine: its host health from Beszel and the services listed for it."""
+    wanted = entry.get("system", "")
+    system = next((s for s in systems if wanted in (s.get("name"), s.get("id"))), None) if wanted else (systems[0] if systems else None)
+    stats: dict = {}
+    sampled = None
+    info: dict = {}
+    status = "unknown"
+    if system is not None:
+        info = system.get("info") or {}
+        status = system.get("status", "unknown")
+        # The newest one-minute container sample for this system.
+        latest = _records("container_stats", filter=f"system='{system['id']}' && type='1m'", sort="-created", perPage="1")
+        stats = {c.get("n"): c for c in (latest[0].get("stats") or [])} if latest else {}
+        sampled = latest[0].get("created") if latest else None
+    else:
+        print(f"infra-status: no Beszel system named {wanted!r}", flush=True)
+    host_up = status == "up"
+    load = info.get("la") or [info.get("l1"), info.get("l5"), info.get("l15")]
+    name = entry.get("label") or (system or {}).get("name") or wanted or "server"
+    return {
+        "id": entry.get("id") or _slug(name),
+        "name": name,
+        "description": entry.get("description", ""),
+        "status": status,
         "sampledAt": sampled,
         "host": {
-            "name": config.get("host", system.get("name", "server")),
-            "status": system.get("status", "unknown"),
+            "name": name,
+            "status": status,
             "uptimeSeconds": _num(info.get("u"), 0),
             "cpu": _num(info.get("cpu")),
             "memory": _num(info.get("mp")),
             "disk": _num(info.get("dp")),
-            "cores": info.get("c"),
+            "cores": info.get("c") or info.get("t"),
             "load": [x for x in (_num(v, 2) for v in load) if x is not None] or None,
         },
-        "proxy": config.get("proxy", {"label": "nginx", "description": "Reverse proxy and TLS"}),
-        "services": services,
+        "proxy": entry.get("proxy", fallback_proxy),
+        "services": [_service(s, stats, host_up) for s in entry.get("services", [])],
+    }
+
+
+def _slug(text: str) -> str:
+    return "-".join("".join(ch.lower() if ch.isalnum() else " " for ch in text).split()) or "server"
+
+
+def _snapshot() -> dict:
+    with open(SERVICES_FILE, encoding="utf-8") as f:
+        config = json.load(f)
+
+    proxy = config.get("proxy", {"label": "nginx", "description": "Reverse proxy and TLS"})
+    # Several machines: "servers": [{ "system": <Beszel name>, "services": [...] }, ...].
+    # One machine (the original format): "host" and "services" at the top, BESZEL_SYSTEM picks it.
+    entries = config.get("servers")
+    if not entries:
+        entries = [{"system": BESZEL_SYSTEM, "label": config.get("host"), "services": config.get("services", [])}]
+
+    _login()
+    systems = _records("systems")
+    servers = [_server(e, systems, proxy) for e in entries]
+    first = servers[0]
+    return {
+        "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "proxy": proxy,
+        "servers": servers,
+        # The single-server fields, kept for clients that predate "servers": the first machine.
+        "sampledAt": first["sampledAt"],
+        "host": first["host"],
+        "services": first["services"],
     }
 
 

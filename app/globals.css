@@ -644,6 +644,8 @@ html.js [data-reveal].in [data-days] { clip-path: inset(0); transition: clip-pat
 .infra-wire { background: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.35) 0 6px, transparent 6px 12px); background-size: 24px 1px; animation: infra-wire 1.2s linear infinite }
 @keyframes infra-wire { to { background-position: 24px 0 } }
 html[data-paused] :is(.infra-led, .infra-wire) { animation-play-state: paused }
+/* The home page's server and Shipyard rows scroll sideways with a slim bar. */
+:is(.server-row, .ship-row) { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--color-ink) 35%, transparent) transparent; scroll-padding-inline: 2px; padding-inline: 2px; padding-top: 6px }
 @media (prefers-reduced-motion: reduce) { .infra-led, .infra-wire { animation: none } }
 
 /* ---------------------------------------------------------------- performance
