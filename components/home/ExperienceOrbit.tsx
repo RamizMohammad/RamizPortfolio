@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { findEgg } from "@/components/eggs";
 import { lensTags } from "@/content/lens";
 import type { TimelineEntry } from "@/content/timeline";
-import type { Orbit, OrbitCard } from "./orbit/scene";
+import type { Orbit, OrbitCard, Theme } from "./orbit/scene";
 
 export type Stop = { t: TimelineEntry; n: string; of: string; current: boolean; badge: string | null; tone: string };
 
@@ -16,6 +16,13 @@ function fontStack(name: string, fallback: string) {
 }
 
 let gl: boolean | null = null;
+/** The page's colours right now, for the card textures and outlines. */
+function themeNow(): Theme {
+  const cs = getComputedStyle(document.documentElement);
+  const v = (n: string, f: string) => cs.getPropertyValue(n).trim() || f;
+  return { card: v("--color-card", "#ffffff"), ink: v("--color-ink", "#121016"), muted: v("--color-muted", "#55516a"), shadow: v("--color-ink", "#121016") };
+}
+
 function webgl() {
   if (gl === null) {
     try {
@@ -104,7 +111,7 @@ export default function ExperienceOrbit({ stops }: { stops: Stop[] }) {
           tone: s.tone,
         }));
         try {
-          o = createOrbit(cv, cards, fonts, setActive);
+          o = createOrbit(cv, cards, fonts, themeNow(), setActive);
         } catch {
           setFailed(true);
           return;
@@ -126,6 +133,9 @@ export default function ExperienceOrbit({ stops }: { stops: Stop[] }) {
     seen.observe(st);
     const ro = new ResizeObserver(size);
     ro.observe(st);
+    // Repaint the cards when the theme toggles.
+    const mo = new MutationObserver(() => o?.setTheme(themeNow()));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     window.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("visibilitychange", run);
     return () => {
@@ -133,6 +143,7 @@ export default function ExperienceOrbit({ stops }: { stops: Stop[] }) {
       near.disconnect();
       seen.disconnect();
       ro.disconnect();
+      mo.disconnect();
       cancelAnimationFrame(raf);
       window.removeEventListener("scroll", onScroll);
       document.removeEventListener("visibilitychange", run);
@@ -157,9 +168,7 @@ export default function ExperienceOrbit({ stops }: { stops: Stop[] }) {
     const r = e.currentTarget.getBoundingClientRect();
     const hit = o.pick(e.clientX - r.left, e.clientY - r.top);
     if (hit === "core") {
-      stage.current?.classList.remove("orbit-pulse");
-      void stage.current?.offsetWidth;
-      stage.current?.classList.add("orbit-pulse");
+      o.bump();
       findEgg("honk");
     } else if (typeof hit === "number" && hit !== active) jump(hit);
   };
@@ -169,13 +178,13 @@ export default function ExperienceOrbit({ stops }: { stops: Stop[] }) {
   return (
     <div ref={root} data-mode={mode} className="orbit relative" style={{ ["--n" as string]: stops.length }}>
       {mode === "orbit" && (
-        <div ref={stage} className="orbit-stage relative overflow-hidden rounded-[32px] border-[1.5px] border-ink">
+        <div ref={stage} className="orbit-stage overflow-hidden">
           <canvas ref={canvas} onClick={onClick} className={`absolute inset-0 h-full w-full transition-opacity duration-1000 ${ready ? "opacity-100" : "opacity-0"}`} aria-hidden="true" />
-          {!ready && <p className="t-label absolute inset-0 grid place-items-center text-[#f2eefb]/60">Warming up the orbit…</p>}
+          {!ready && <p className="t-label muted absolute inset-0 grid place-items-center">Warming up the orbit…</p>}
 
           {/* Where you are, and a way to jump to any stop. */}
-          <nav aria-label="Experience stops" className="absolute bottom-8 left-8 z-[1] grid w-[min(360px,30vw)] gap-3 font-mono text-[#f2eefb]">
-            <p className="t-micro opacity-60">Where have I been?</p>
+          <nav aria-label="Experience stops" className="absolute bottom-10 left-[var(--edge)] z-[1] grid w-[min(360px,30vw)] gap-3 font-mono">
+            <p className="t-micro muted">Where have I been?</p>
             <ol className="grid gap-1">
               {stops.map((s, i) => (
                 <li key={s.n}>
@@ -183,7 +192,7 @@ export default function ExperienceOrbit({ stops }: { stops: Stop[] }) {
                     type="button"
                     onClick={() => jump(i)}
                     aria-current={i === active ? "step" : undefined}
-                    className={`group flex w-full items-baseline gap-2 text-left text-[12.5px] uppercase tracking-[0.08em] transition-colors duration-300 ${i === active ? "text-[var(--tone)]" : "text-[#f2eefb]/55 hover:text-[#f2eefb]"}`}
+                    className={`group flex w-fit max-w-full items-baseline gap-2 rounded-full border-[1.5px] px-2.5 py-1 text-left text-[12px] uppercase tracking-[0.08em] transition-colors duration-300 ${i === active ? "border-ink bg-[var(--tone)] text-[#121016]" : "border-transparent text-muted hover:text-ink"}`}
                     style={{ ["--tone" as string]: s.tone }}
                   >
                     <span aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-0.5">{i === active ? "→" : "–"}</span>
@@ -195,9 +204,9 @@ export default function ExperienceOrbit({ stops }: { stops: Stop[] }) {
                 </li>
               ))}
             </ol>
-            <p className="t-micro opacity-45">Scroll to turn · click the core</p>
+            <p className="t-micro muted">Scroll to turn · poke the totem</p>
           </nav>
-          <p className="t-micro absolute right-8 top-7 z-[1] rounded-full border border-white/20 px-3 py-1.5 font-mono text-[#f2eefb]/80" aria-hidden="true">
+          <p className="t-micro absolute right-[var(--edge)] top-6 z-[1] rounded-full border-[1.5px] border-ink bg-card px-3 py-1.5 font-mono" aria-hidden="true">
             {now.n} / {now.of} · {Math.floor(now.t.span?.[0] ?? 0)}
           </p>
           <p className="sr-only" aria-live="polite">
@@ -210,24 +219,24 @@ export default function ExperienceOrbit({ stops }: { stops: Stop[] }) {
       <ol className={mode === "orbit" ? "sr-only" : "orbit-list grid gap-5"}>
         {stops.map((s) => (
           <li key={s.n}>
-            <article className="orbit-card relative grid gap-4 overflow-hidden rounded-[24px] border-[1.5px] border-ink p-6 text-[#f2eefb] md:p-7" style={{ ["--tone" as string]: s.tone }} data-reveal>
+            <article className="orbit-card relative grid gap-4 rounded-[24px] border-[1.5px] border-ink bg-card p-6 md:p-7" style={{ ["--tone" as string]: s.tone }} data-reveal>
               <div className="t-micro flex items-center justify-between gap-3 font-mono tracking-[0.14em]">
-                <span className="text-[var(--tone)]">→ {s.current ? "Now" : s.t.kind}</span>
-                <span className="opacity-60">
+                <span className="rounded-full border-[1.5px] border-ink bg-[var(--tone)] px-2.5 py-1 text-[#121016]">→ {s.current ? "Now" : s.t.kind}</span>
+                <span className="muted">
                   {s.n} / {s.of}
                 </span>
               </div>
-              {s.badge && <span className="t-micro w-fit rounded-full bg-[var(--tone)] px-3 py-1 font-mono text-[#121016]">{s.badge}</span>}
+              {s.badge && <span className="t-micro w-fit rotate-[2deg] rounded-full border-[1.5px] border-ink bg-sun px-3 py-1 font-mono text-[#121016]">★ {s.badge}</span>}
               <div className="grid gap-1.5">
                 <h3 className="font-display text-[clamp(30px,7vw,44px)] uppercase leading-[0.95]">{s.t.title}</h3>
                 <p className="t-label font-mono normal-case tracking-[0.06em]">
-                  <span className="font-semibold">{s.t.org}</span> <span className="opacity-60">· {s.t.period}</span>
+                  <span className="font-semibold">{s.t.org}</span> <span className="muted">· {s.t.period}</span>
                 </p>
               </div>
-              <ul className="grid gap-1.5 text-[15.5px] leading-snug opacity-90">
+              <ul className="grid gap-1.5 text-[15.5px] leading-snug">
                 {s.t.points.map((p) => (
                   <li key={p} className="grid grid-cols-[20px_1fr]" data-lens-tags={lensTags(p)}>
-                    <span aria-hidden="true" className="text-[var(--tone)]">→</span>
+                    <span aria-hidden="true">→</span>
                     {p}
                   </li>
                 ))}
@@ -235,7 +244,7 @@ export default function ExperienceOrbit({ stops }: { stops: Stop[] }) {
               {s.t.tags && (
                 <ul className="flex flex-wrap gap-1.5" aria-label="Technologies">
                   {s.t.tags.map((tag) => (
-                    <li key={tag} className="t-micro rounded-full border border-white/30 px-2.5 py-1 font-mono">
+                    <li key={tag} className="t-micro rounded-full border-[1.5px] border-ink px-2.5 py-1 font-mono">
                       {tag}
                     </li>
                   ))}
