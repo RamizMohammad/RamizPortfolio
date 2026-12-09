@@ -1,8 +1,8 @@
 /**
  * The Experience orbit: every stop is a card in the site's own style (white sticker, ink outline,
- * offset shadow) on a helix around a huge upright EXPERIENCE spelled in particles. Scrolling down
- * rises through the helix, one stop at a time; the card in front decodes its title and the cards lean
- * towards the pointer. Follows light and dark
+ * offset shadow) on a helix around a particle road running down the middle. Scrolling down rises
+ * through the helix, one stop at a time, while the road's dashes flow past; the card in front decodes
+ * its title and the cards lean towards the pointer. Follows light and dark
  * mode. Plain three.js, loaded only on desktop once the section is near (see ExperienceOrbit.tsx).
  */
 import * as THREE from "three";
@@ -34,8 +34,10 @@ export type Orbit = {
 };
 
 const TEX_W = 1024;
-const TEX_H = 660;
-const CARD_W = 3.5;
+const TEX_H = 720;
+/** Textures are drawn at this multiple of the layout size, so text stays sharp up close. */
+const Q = 1.6;
+const CARD_W = 3.8;
 const CARD_H = (CARD_W * TEX_H) / TEX_W;
 const RING = 4.3;
 /** Vertical gap between stops on the helix, and how far round each one is. */
@@ -92,6 +94,7 @@ function paint(g: CanvasRenderingContext2D, c: OrbitCard, title: string, f: Font
   const W = TEX_W;
   const H = TEX_H;
   const S = 16; // offset shadow
+  g.setTransform(Q, 0, 0, Q, 0, 0);
   g.clearRect(0, 0, W, H);
   // Offset shadow in the stop's colour, then the card.
   roundRect(g, 4 + S, 4 + S, W - 8 - S, H - 8 - S, 40);
@@ -110,54 +113,55 @@ function paint(g: CanvasRenderingContext2D, c: OrbitCard, title: string, f: Font
   const R = W - S - 58;
   g.textBaseline = "alphabetic";
   // Kind chip in the stop's colour, the number on the right.
-  g.font = `700 24px ${f.mono}`;
-  pill(g, x, 46, `→ ${c.kind.toUpperCase()}`, c.tone, th.ink, "#121016");
+  g.font = `700 26px ${f.mono}`;
+  pill(g, x, 44, `→ ${c.kind.toUpperCase()}`, c.tone, th.ink, "#121016", 48);
   g.fillStyle = th.muted;
   const num = `${c.n} / ${c.of}`;
   const nw = g.measureText(num).width;
-  g.fillText(num, R - nw, 76);
+  g.fillText(num, R - nw, 77);
   // Badge: a tilted sticker by the number.
   if (c.badge) {
     g.save();
-    g.font = `700 21px ${f.mono}`;
+    g.font = `700 23px ${f.mono}`;
     const t = `★ ${c.badge.toUpperCase()}`;
-    const bw = g.measureText(t).width + 32;
+    const bw = g.measureText(t).width + 36;
     g.translate(R - nw - 26 - bw / 2, 68);
-    g.rotate(0.05);
-    pill(g, -bw / 2, -21, t, "#ffcf3a", th.ink, "#121016", 42);
+    g.rotate(0.04);
+    pill(g, -bw / 2, -23, t, "#ffcf3a", th.ink, "#121016", 46);
     g.restore();
   }
   // Title in the display face, up to two lines.
-  g.font = `400 86px ${f.display}`;
+  g.font = `400 96px ${f.display}`;
   g.fillStyle = th.ink;
   const lines = wrap(g, title.toUpperCase(), R - x, 2);
-  lines.forEach((l, i) => g.fillText(l, x, 196 + i * 84));
-  let y = 196 + (lines.length - 1) * 84 + 60;
+  lines.forEach((l, i) => g.fillText(l, x, 202 + i * 90));
+  let y = 202 + (lines.length - 1) * 90 + 64;
   // Org and period.
-  g.font = `700 34px ${f.sans}`;
+  g.font = `700 40px ${f.sans}`;
   g.fillText(c.org, x, y);
   const ow = g.measureText(c.org).width;
-  g.font = `500 25px ${f.mono}`;
+  g.font = `500 28px ${f.mono}`;
   g.fillStyle = th.muted;
   g.fillText(`· ${c.period}`, x + ow + 16, y);
-  // Two points.
-  y += 54;
-  g.font = `400 27px ${f.sans}`;
+  // Points, as many as fit above the tags (at most two).
+  const tagsTop = H - S - 92;
+  y += 58;
+  g.font = `400 31px ${f.sans}`;
+  g.fillStyle = th.ink;
   for (const p of c.points.slice(0, 2)) {
-    const pl = wrap(g, p, R - x - 36, 2);
-    g.fillStyle = th.ink;
+    const pl = wrap(g, p, R - x - 40, 2);
+    if (y + (pl.length - 1) * 40 > tagsTop - 30) break;
     g.fillText("→", x, y);
-    pl.forEach((l, i) => g.fillText(l, x + 36, y + i * 35));
-    y += pl.length * 35 + 12;
-    if (y > H - 120) break;
+    pl.forEach((l, i) => g.fillText(l, x + 40, y + i * 40));
+    y += pl.length * 40 + 14;
   }
-  // Tags along the bottom, outlined in ink.
-  g.font = `700 20px ${f.mono}`;
+  // Up to four tags along the bottom, outlined in ink.
+  g.font = `700 22px ${f.mono}`;
   let tx = x;
-  for (const t of c.tags.slice(0, 5)) {
+  for (const t of c.tags.slice(0, 4)) {
     const tw = g.measureText(t.toUpperCase()).width + 36;
     if (tx + tw > R) break;
-    pill(g, tx, H - S - 84, t.toUpperCase(), th.card, th.ink, th.ink, 40);
+    pill(g, tx, tagsTop, t.toUpperCase(), th.card, th.ink, th.ink, 46);
     tx += tw + 10;
   }
 }
@@ -189,44 +193,34 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
   const world = new THREE.Group();
   scene.add(world);
 
-  // The word: EXPERIENCE spelled in particles, standing upright down the middle of the helix like a
-  // spine. It assembles from a scattered cloud when you arrive, shimmers, and loosens a little while
-  // you scroll. It doesn't react to the pointer.
-  const sample = document.createElement("canvas");
-  const sg = sample.getContext("2d", { willReadFrequently: true })!;
-  const FONT_PX = 320;
-  sg.font = `400 ${FONT_PX}px ${fonts.display}`;
-  const label = "EXPERIENCE";
-  const tw = Math.ceil(sg.measureText(label).width);
-  sample.width = tw + 40;
-  sample.height = Math.ceil(FONT_PX * 1.15);
-  sg.font = `400 ${FONT_PX}px ${fonts.display}`;
-  sg.textBaseline = "middle";
-  sg.fillStyle = "#fff";
-  sg.fillText(label, 20, sample.height / 2);
-  const px = sg.getImageData(0, 0, sample.width, sample.height).data;
-  const filled: [number, number][] = [];
-  for (let y = 0; y < sample.height; y += 3) for (let x = 0; x < sample.width; x += 3) if (px[(y * sample.width + x) * 4 + 3] > 128) filled.push([x, y]);
-  // Keep it to about 9,000 dots whatever the font.
-  const keep = Math.min(1, 9000 / filled.length);
-  const dots = filled.filter(() => Math.random() < keep);
-  const WORD_W = 8.6;
-  const scale = WORD_W / sample.width;
-  const N = dots.length;
+  // The road: a particle road down the middle of the helix, for "Miles travelled". Two edge lines in
+  // the brand colours, yellow centre dashes and a sprinkle of tarmac that flow past as you travel.
+  // It assembles from a scattered cloud when you arrive. It doesn't react to the pointer.
+  const ROAD_L = 10;
+  const HALF = 0.78;
+  const pts: { x: number; y: number; kind: number }[] = [];
+  for (let y = -ROAD_L / 2; y < ROAD_L / 2; y += 0.022)
+    for (const side of [-1, 1]) for (const off of [0, 0.045]) pts.push({ x: side * (HALF - off), y, kind: 0 });
+  for (let y = -ROAD_L / 2; y < ROAD_L / 2; y += 0.022) if (((y + ROAD_L / 2) % 1) < 0.55) for (const off of [-0.025, 0.025]) pts.push({ x: off, y, kind: 1 });
+  for (let i = 0; i < 900; i++) pts.push({ x: (Math.random() * 2 - 1) * (HALF - 0.12), y: (Math.random() - 0.5) * ROAD_L, kind: 2 });
+  const N = pts.length;
   const aTarget = new Float32Array(N * 3);
   const aRand = new Float32Array(N * 4);
   const aCol = new Float32Array(N * 3);
+  const aKind = new Float32Array(N);
   const c3 = new THREE.Color();
   for (let i = 0; i < N; i++) {
-    const [x, y] = dots[i];
-    // Turned upright, reading top to bottom.
-    const along = (x - sample.width / 2) * scale;
-    const across = -(y - sample.height / 2) * scale;
-    aTarget.set([-across, -along, (Math.random() - 0.5) * 0.25], i * 3);
+    const { x, y, kind } = pts[i];
+    aTarget.set([x + (Math.random() - 0.5) * 0.012, y, (Math.random() - 0.5) * 0.06], i * 3);
     aRand.set([Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random()], i * 4);
-    // Colour sweeps through the brand palette from top to bottom.
-    const k = (x / sample.width) * (BRAND.length - 1);
-    c3.set(BRAND[Math.floor(k)]).lerp(new THREE.Color(BRAND[Math.min(BRAND.length - 1, Math.ceil(k))]), k % 1);
+    aKind[i] = kind;
+    if (kind === 1) c3.set("#ffcf3a");
+    else if (kind === 2) c3.set("#8a8799");
+    else {
+      // Edges sweep through the brand palette from top to bottom.
+      const k = ((ROAD_L / 2 - y) / ROAD_L) * (BRAND.length - 1);
+      c3.set(BRAND[Math.floor(k)]).lerp(new THREE.Color(BRAND[Math.min(BRAND.length - 1, Math.ceil(k))]), k % 1);
+    }
     aCol.set([c3.r, c3.g, c3.b], i * 3);
   }
   const wGeo = new THREE.BufferGeometry();
@@ -234,11 +228,14 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
   wGeo.setAttribute("aTarget", new THREE.BufferAttribute(aTarget, 3));
   wGeo.setAttribute("aRand", new THREE.BufferAttribute(aRand, 4));
   wGeo.setAttribute("aColor", new THREE.BufferAttribute(aCol, 3));
+  wGeo.setAttribute("aKind", new THREE.BufferAttribute(aKind, 1));
   const isDark = (t: Theme) => new THREE.Color(t.card).getHSL({ h: 0, s: 0, l: 0 }).l < 0.4;
   const uniforms = {
     uTime: { value: 0 },
     uAssemble: { value: 0 },
     uScatter: { value: 0 },
+    uFlow: { value: 0 },
+    uRoadL: { value: ROAD_L },
     uPixel: { value: 600 },
     uDark: { value: isDark(th) ? 1 : 0 },
   };
@@ -251,25 +248,29 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
       attribute vec3 aTarget;
       attribute vec4 aRand;
       attribute vec3 aColor;
-      uniform float uTime, uAssemble, uScatter, uPixel;
+      attribute float aKind;
+      uniform float uTime, uAssemble, uScatter, uFlow, uRoadL, uPixel;
       varying vec3 vColor;
       varying float vAlpha;
       void main() {
+        // Dashes and tarmac flow up the road as you travel down it; the edges are solid lines.
+        vec3 t = aTarget;
+        if (aKind > 0.5) t.y = mod(t.y + uFlow + uRoadL * 0.5, uRoadL) - uRoadL * 0.5;
         // Each dot flies in from its own spot in a wide cloud, a little after its neighbours.
-        vec3 cloud = aTarget * 0.4 + aRand.xyz * vec3(7.0, 9.0, 6.0);
+        vec3 cloud = t * 0.4 + aRand.xyz * vec3(7.0, 9.0, 6.0);
         float k = clamp((uAssemble * 1.6 - aRand.w * 0.6), 0.0, 1.0);
         k = 1.0 - pow(1.0 - k, 3.0);
-        vec3 p = mix(cloud, aTarget, k);
+        vec3 p = mix(cloud, t, k);
         // Always alive: a slow shimmer.
-        p += vec3(sin(uTime * 1.3 + aRand.w * 40.0), cos(uTime * 1.1 + aRand.x * 30.0), sin(uTime * 0.9 + aRand.y * 20.0)) * 0.035;
+        p += vec3(sin(uTime * 1.3 + aRand.w * 40.0), cos(uTime * 1.1 + aRand.x * 30.0), sin(uTime * 0.9 + aRand.y * 20.0)) * 0.012;
         // Scrolling loosens the dots outward along their own direction.
         p += aRand.xyz * uScatter * 0.8;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
         float twinkle = 0.75 + 0.25 * sin(uTime * 2.2 + aRand.w * 60.0);
-        gl_PointSize = 0.065 * uPixel * twinkle / -mv.z;
+        gl_PointSize = (aKind > 1.5 ? 0.04 : 0.06) * uPixel * twinkle / -mv.z;
         vColor = aColor;
-        vAlpha = mix(0.35, 1.0, k);
+        vAlpha = mix(0.35, 1.0, k) * (aKind > 1.5 ? 0.45 : 1.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform float uDark;
@@ -291,7 +292,7 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
   // The cards: gently curved planes on a helix around the word, each with its own canvas texture.
   const geo = new THREE.PlaneGeometry(CARD_W, CARD_H, 40, 1);
   {
-    const bend = 8;
+    const bend = 16;
     const a = geo.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < a.count; i++) {
       const x = a.getX(i);
@@ -303,8 +304,8 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
   }
   const items = cards.map((c, i) => {
     const can = document.createElement("canvas");
-    can.width = TEX_W;
-    can.height = TEX_H;
+    can.width = TEX_W * Q;
+    can.height = TEX_H * Q;
     const g = can.getContext("2d")!;
     paint(g, c, c.title, fonts, th);
     const tex = new THREE.CanvasTexture(can);
@@ -365,7 +366,8 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
     // Travel: the helix rises and turns so card `shown` sits in front of you.
     world.position.y = shown * DY;
     world.rotation.y = -shown * TURN;
-    // The word: assembles once, shimmers, loosens with scroll speed.
+    // The road: assembles once, shimmers, flows with the journey, loosens with scroll speed.
+    uniforms.uFlow.value = shown * DY * 0.9 + t * 0.25;
     if (born < 0) born = t;
     uniforms.uTime.value = t;
     uniforms.uAssemble.value = Math.min(1, (t - born) / 2.4);
@@ -391,12 +393,12 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
       if (a > Math.PI) a -= Math.PI * 2;
       if (a < -Math.PI) a += Math.PI * 2;
       const facing = Math.max(0, Math.cos(a));
-      it.mat.opacity = Math.max(0.06, Math.min(1, 1.15 - Math.abs(rel) * 0.55)) * (0.25 + 0.75 * facing);
+      it.mat.opacity = Math.max(0.05, Math.min(1, 1.1 - Math.abs(rel) * 0.75)) * (0.2 + 0.8 * facing);
       // Cards lean towards the pointer: the front one always, any card you hover more so.
       const front = Math.max(0, 1 - Math.abs(rel));
       const pull = it.i === hover ? 1 : front * 0.6;
-      it.tilt.x += (mouseY * 0.3 * pull - it.tilt.x) * Math.min(1, dt * 6);
-      it.tilt.y += (mouseX * 0.4 * pull - it.tilt.y) * Math.min(1, dt * 6);
+      it.tilt.x += (mouseY * 0.16 * pull - it.tilt.x) * Math.min(1, dt * 6);
+      it.tilt.y += (mouseX * 0.22 * pull - it.tilt.y) * Math.min(1, dt * 6);
       it.lift += ((it.i === hover ? 1 : 0) - it.lift) * Math.min(1, dt * 8);
       it.mesh.rotation.set(it.tilt.x, it.tilt.y, 0);
       it.mesh.position.z = it.lift * 0.35;
