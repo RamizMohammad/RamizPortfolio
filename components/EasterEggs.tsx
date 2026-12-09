@@ -11,7 +11,7 @@ import { findEgg, type EggId } from "./eggs";
  *  konami  ↑↑↓↓←→←→BA anywhere: a road trip across the bottom of the screen.
  *  sudo    type "sudo": the page shakes, the incident is reported.
  *  hire    type "hire": POST /hire → 201 Created.
- *  honk    click the glowing core in the Experience orbit.
+ *  honk    click the big particle word in the Experience orbit.
  *  leet    click the odometer in Experience.
  *  night   visit between midnight and 5am.
  *  console call ramiz() in the browser console.
@@ -21,7 +21,7 @@ export const EGGS = {
   konami: { title: "Road trip unlocked", body: "↑↑↓↓←→←→BA. You know the classics. Enjoy the drive." },
   sudo: { title: "Permission denied", body: "You are not in the sudoers file. This incident will be reported." },
   hire: { title: "POST /hire → 201", body: "Request accepted. Response body: one backend engineer, ready to ship.", href: "#contact", cta: "Say hi" },
-  honk: { title: "Core poked", body: "Careful, that\u2019s load-bearing. It runs on coffee and FastAPI." },
+  honk: { title: "Kaboom", body: "You broke my experience. Don\u2019t worry, it rebuilds itself, like every good deploy." },
   leet: { title: "13.37 yrs", body: "Odometer tampering detected. Rolling it back before anyone notices." },
   night: { title: "Debugging at this hour?", body: "Same. Grab some water; the bug will still be there." },
   console: { title: "Hello, console", body: "Fellow dev spotted. Check the console for the payload." },

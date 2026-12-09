@@ -1,12 +1,11 @@
 /**
  * The Experience orbit: every stop is a card in the site's own style (white sticker, ink outline,
- * offset shadow) on a helix down a totem of chunky toy shapes in the brand colours, wrapped in
- * swirling particles. Scrolling down rises through the helix, one stop at a time; the card in front
- * decodes its title, and the cards lean towards the pointer. Follows light and dark
+ * offset shadow) on a helix around a huge EXPERIENCE spelled in particles. Scrolling down rises through
+ * the helix, one stop at a time; the card in front decodes its title, the cards lean towards the
+ * pointer, and the word's particles ripple away from it. Follows light and dark
  * mode. Plain three.js, loaded only on desktop once the section is near (see ExperienceOrbit.tsx).
  */
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 export type OrbitCard = {
   n: string;
@@ -29,7 +28,7 @@ export type Orbit = {
   resize: (w: number, h: number, shift: number) => void;
   setRunning: (on: boolean) => void;
   setTheme: (t: Theme) => void;
-  /** Makes the totem hop (the easter egg). */
+  /** Bursts the word apart and back together (the easter egg). */
   bump: () => void;
   /** Card index under a point (CSS px in the canvas), or "core", or null. */
   pick: (x: number, y: number) => number | "core" | null;
@@ -41,7 +40,7 @@ const TEX_H = 660;
 const CARD_W = 3.5;
 const CARD_H = (CARD_W * TEX_H) / TEX_W;
 const RING = 4.3;
-/** Vertical gap between stops on the helix, and how far round the totem each one is. */
+/** Vertical gap between stops on the helix, and how far round each one is. */
 const DY = 2.9;
 const TURN = 0.95;
 const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&@*+=";
@@ -178,36 +177,6 @@ function decoding(title: string, t: number) {
   return out;
 }
 
-/** A five-pointed star with soft edges, extruded. */
-function starGeometry() {
-  const s = new THREE.Shape();
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 ? 0.2 : 0.48;
-    const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
-    const px = Math.cos(a) * r;
-    const py = Math.sin(a) * r;
-    if (i) s.lineTo(px, py);
-    else s.moveTo(px, py);
-  }
-  s.closePath();
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.2, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 4 });
-  g.center();
-  return g;
-}
-
-/** The toy shapes the totem is stacked from. */
-function shapes() {
-  return [
-    new RoundedBoxGeometry(0.72, 0.42, 0.72, 4, 0.14),
-    new THREE.TorusGeometry(0.34, 0.14, 18, 40),
-    new THREE.SphereGeometry(0.34, 32, 20),
-    starGeometry(),
-    new THREE.CapsuleGeometry(0.2, 0.5, 8, 20),
-    new THREE.CylinderGeometry(0.4, 0.4, 0.2, 40),
-    new THREE.OctahedronGeometry(0.4, 0),
-  ];
-}
-
 export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts: Fonts, theme: Theme, onActive: (i: number) => void): Orbit {
   let th = theme;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
@@ -218,137 +187,120 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
   camera.position.set(0, 0.3, 12);
 
-  // Everything that travels: the totem and the cards. It rises and turns as you scroll down.
+  // Everything that travels: the cards. The helix rises and turns as you scroll down.
   const world = new THREE.Group();
   scene.add(world);
-  const span = (cards.length - 1) * DY;
 
-  // Light for the toon shading: one key light and a soft fill.
-  const sun = new THREE.DirectionalLight(0xffffff, 2.6);
-  sun.position.set(-3, 5, 6);
-  scene.add(sun, new THREE.AmbientLight(0xffffff, 1.1));
-  // Three flat steps of shade, like the site's illustrations.
-  const steps = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]), 3, 1);
-  steps.minFilter = THREE.NearestFilter;
-  steps.magFilter = THREE.NearestFilter;
-  steps.needsUpdate = true;
-
-  // The totem: toy shapes stacked in a lazy spiral the whole height of the journey, outlined in ink.
-  const geos = shapes();
-  const outline = new THREE.MeshBasicMaterial({ color: th.ink, side: THREE.BackSide });
-  const toonMats = BRAND.map((c) => new THREE.MeshToonMaterial({ color: c, gradientMap: steps }));
-  const totem = new THREE.Group();
-  const pieces: { mesh: THREE.Group; spin: number }[] = [];
-  for (let k = 0, y = 8; y > -span - 8; k++, y -= 0.64) {
-    const geo = geos[(k * 3) % geos.length];
-    const piece = new THREE.Group();
-    const body = new THREE.Mesh(geo, toonMats[k % toonMats.length]);
-    const edge = new THREE.Mesh(geo, outline);
-    edge.scale.setScalar(1.09);
-    piece.add(edge, body);
-    const a = k * 0.9;
-    piece.position.set(Math.cos(a) * 0.32, y, Math.sin(a) * 0.32);
-    piece.rotation.set(Math.sin(k) * 0.6, k * 0.7, Math.cos(k * 1.7) * 0.5);
-    piece.scale.setScalar(0.9 + 0.25 * Math.sin(k * 2.1));
-    totem.add(piece);
-    pieces.push({ mesh: piece, spin: (k % 2 ? 1 : -1) * (0.2 + (k % 3) * 0.12) });
-  }
-  world.add(totem);
-
-  // Particles: soft glowing dots in the brand colours. Most swirl in streams around the totem, the
-  // rest gather in drifting clouds; all of them rise, twinkle, and rush past faster as you scroll.
-  const P = 2600;
-  const seed = new Float32Array(P * 4);
-  const pCol = new Float32Array(P * 3);
-  const pSize = new Float32Array(P);
+  // The word: EXPERIENCE spelled in particles behind the cards. It assembles from a scattered cloud
+  // when you arrive, ripples away from the pointer, scatters a little while you scroll, and bursts
+  // apart and back together when clicked.
+  const sample = document.createElement("canvas");
+  const sg = sample.getContext("2d", { willReadFrequently: true })!;
+  const FONT_PX = 320;
+  sg.font = `400 ${FONT_PX}px ${fonts.display}`;
+  const label = "EXPERIENCE";
+  const tw = Math.ceil(sg.measureText(label).width);
+  sample.width = tw + 40;
+  sample.height = Math.ceil(FONT_PX * 1.15);
+  sg.font = `400 ${FONT_PX}px ${fonts.display}`;
+  sg.textBaseline = "middle";
+  sg.fillStyle = "#fff";
+  sg.fillText(label, 20, sample.height / 2);
+  const px = sg.getImageData(0, 0, sample.width, sample.height).data;
+  const filled: [number, number][] = [];
+  for (let y = 0; y < sample.height; y += 3) for (let x = 0; x < sample.width; x += 3) if (px[(y * sample.width + x) * 4 + 3] > 128) filled.push([x, y]);
+  // Keep it to about 9,000 dots whatever the font.
+  const keep = Math.min(1, 9000 / filled.length);
+  const dots = filled.filter(() => Math.random() < keep);
+  const WORD_W = 12;
+  const scale = WORD_W / sample.width;
+  const N = dots.length;
+  const aTarget = new Float32Array(N * 3);
+  const aRand = new Float32Array(N * 4);
+  const aCol = new Float32Array(N * 3);
   const c3 = new THREE.Color();
-  const clouds = Array.from({ length: 9 }, (_, i) => ({ r: 2.6 + (i % 3) * 1.6, a: i * 2.3, h: (i * 0.37) % 1 }));
-  for (let i = 0; i < P; i++) {
-    const kind = i % 10;
-    let r: number;
-    let a: number;
-    let h: number;
-    if (kind < 5) {
-      // Streams around the totem.
-      r = 0.7 + Math.random() * 1.8;
-      a = Math.random() * Math.PI * 2;
-      h = Math.random();
-    } else if (kind < 8) {
-      // Clouds.
-      const cl = clouds[i % clouds.length];
-      r = cl.r + (Math.random() - 0.5) * 1.2;
-      a = cl.a + (Math.random() - 0.5) * 0.6;
-      h = cl.h + (Math.random() - 0.5) * 0.08;
-    } else {
-      // A loose scatter everywhere.
-      r = 2 + Math.random() * 8;
-      a = Math.random() * Math.PI * 2;
-      h = Math.random();
-    }
-    seed.set([r, a, h, 0.4 + Math.random() * 1.2], i * 4);
-    c3.set(BRAND[(i * 7) % BRAND.length]);
-    pCol.set([c3.r, c3.g, c3.b], i * 3);
-    pSize[i] = kind < 5 ? 0.05 + Math.random() * 0.08 : kind < 8 ? 0.07 + Math.random() * 0.13 : 0.04 + Math.random() * 0.06;
+  for (let i = 0; i < N; i++) {
+    const [x, y] = dots[i];
+    const tx = (x - sample.width / 2) * scale;
+    const ty = -(y - sample.height / 2) * scale;
+    aTarget.set([tx, ty, (Math.random() - 0.5) * 0.25], i * 3);
+    aRand.set([Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random()], i * 4);
+    // Colour sweeps through the brand palette from left to right.
+    const k = (x / sample.width) * (BRAND.length - 1);
+    c3.set(BRAND[Math.floor(k)]).lerp(new THREE.Color(BRAND[Math.min(BRAND.length - 1, Math.ceil(k))]), k % 1);
+    aCol.set([c3.r, c3.g, c3.b], i * 3);
   }
-  const pGeo = new THREE.BufferGeometry();
-  pGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(P * 3), 3));
-  pGeo.setAttribute("aSeed", new THREE.BufferAttribute(seed, 4));
-  pGeo.setAttribute("aColor", new THREE.BufferAttribute(pCol, 3));
-  pGeo.setAttribute("aSize", new THREE.BufferAttribute(pSize, 1));
+  const wGeo = new THREE.BufferGeometry();
+  wGeo.setAttribute("position", new THREE.BufferAttribute(aTarget.slice(), 3));
+  wGeo.setAttribute("aTarget", new THREE.BufferAttribute(aTarget, 3));
+  wGeo.setAttribute("aRand", new THREE.BufferAttribute(aRand, 4));
+  wGeo.setAttribute("aColor", new THREE.BufferAttribute(aCol, 3));
   const isDark = (t: Theme) => new THREE.Color(t.card).getHSL({ h: 0, s: 0, l: 0 }).l < 0.4;
   const uniforms = {
     uTime: { value: 0 },
-    uRise: { value: 0 },
-    uSpin: { value: 0 },
+    uAssemble: { value: 0 },
+    uScatter: { value: 0 },
+    uBurst: { value: 0 },
+    uMouse: { value: new THREE.Vector3(99, 99, 0) },
     uPixel: { value: 600 },
     uDark: { value: isDark(th) ? 1 : 0 },
-    uRange: { value: 16 },
   };
-  const pMat = new THREE.ShaderMaterial({
+  const wMat = new THREE.ShaderMaterial({
     uniforms,
     transparent: true,
     depthWrite: false,
     blending: isDark(th) ? THREE.AdditiveBlending : THREE.NormalBlending,
     vertexShader: /* glsl */ `
-      attribute vec4 aSeed;
+      attribute vec3 aTarget;
+      attribute vec4 aRand;
       attribute vec3 aColor;
-      attribute float aSize;
-      uniform float uTime, uRise, uSpin, uPixel, uRange;
+      uniform float uTime, uAssemble, uScatter, uBurst, uPixel;
+      uniform vec3 uMouse;
       varying vec3 vColor;
-      varying float vFade;
+      varying float vAlpha;
       void main() {
-        float speed = aSeed.w;
-        float swirl = aSeed.x < 2.6 ? 0.35 : 0.08;
-        float ang = aSeed.y + uTime * speed * swirl + uSpin * (aSeed.x < 2.6 ? 1.0 : 0.4);
-        float r = aSeed.x + sin(uTime * 0.6 + aSeed.y * 5.0) * 0.18;
-        float h = mod(aSeed.z * uRange + uTime * (0.12 + speed * 0.18) + uRise, uRange) - uRange * 0.5;
-        vec3 p = vec3(cos(ang) * r, h, sin(ang) * r);
-        p.x += sin(uTime * 0.9 + aSeed.z * 31.0) * 0.1;
-        p.z += cos(uTime * 0.7 + aSeed.y * 9.0) * 0.1;
+        // Each dot flies in from its own spot in a wide cloud, a little after its neighbours.
+        vec3 cloud = aTarget * 0.4 + aRand.xyz * vec3(11.0, 7.0, 6.0);
+        float k = clamp((uAssemble * 1.6 - aRand.w * 0.6), 0.0, 1.0);
+        k = 1.0 - pow(1.0 - k, 3.0);
+        vec3 p = mix(cloud, aTarget, k);
+        // Always alive: a slow shimmer.
+        p += vec3(sin(uTime * 1.3 + aRand.w * 40.0), cos(uTime * 1.1 + aRand.x * 30.0), sin(uTime * 0.9 + aRand.y * 20.0)) * 0.035;
+        // Scroll and click push the dots outward along their own direction.
+        p += aRand.xyz * (uScatter * 0.9 + uBurst * 3.5);
+        // The pointer clears a hole that closes behind it.
+        vec2 d = p.xy - uMouse.xy;
+        float dist = length(d);
+        float push = smoothstep(1.6, 0.0, dist);
+        p.xy += normalize(d + 0.0001) * push * 0.9;
+        p.z += push * 0.6;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        float twinkle = 0.65 + 0.35 * sin(uTime * (1.5 + speed * 2.0) + aSeed.y * 17.0);
-        gl_PointSize = aSize * uPixel * twinkle / -mv.z;
-        vFade = smoothstep(uRange * 0.5, uRange * 0.32, abs(h));
+        float twinkle = 0.75 + 0.25 * sin(uTime * 2.2 + aRand.w * 60.0);
+        gl_PointSize = (0.07 + push * 0.05) * uPixel * twinkle / -mv.z;
         vColor = aColor;
+        vAlpha = mix(0.35, 1.0, k);
       }`,
     fragmentShader: /* glsl */ `
       uniform float uDark;
       varying vec3 vColor;
-      varying float vFade;
+      varying float vAlpha;
       void main() {
         float d = length(gl_PointCoord - 0.5);
-        float a = pow(smoothstep(0.5, 0.0, d), 1.5);
-        float core = smoothstep(0.2, 0.0, d);
-        vec3 col = mix(vColor, vec3(1.0), core * 0.55 * uDark);
-        gl_FragColor = vec4(col, a * vFade * (uDark > 0.5 ? 0.9 : 0.75));
+        float a = smoothstep(0.5, 0.15, d);
+        float core = smoothstep(0.22, 0.0, d);
+        vec3 col = mix(vColor, vec3(1.0), core * 0.45 * uDark);
+        gl_FragColor = vec4(col, a * vAlpha * (uDark > 0.5 ? 0.85 : 0.95));
       }`,
   });
-  const dust = new THREE.Points(pGeo, pMat);
-  dust.frustumCulled = false;
-  scene.add(dust);
+  const word = new THREE.Points(wGeo, wMat);
+  word.frustumCulled = false;
+  word.position.set(0, 0, -2.5);
+  scene.add(word);
+  const wordPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 2.5);
+  const hitPoint = new THREE.Vector3();
 
-  // The cards: gently curved planes on a helix down the totem, each with its own canvas texture.
+  // The cards: gently curved planes on a helix around the word, each with its own canvas texture.
   const geo = new THREE.PlaneGeometry(CARD_W, CARD_H, 40, 1);
   {
     const bend = 8;
@@ -389,7 +341,8 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
   let active = -1;
   let hover = -1;
   let decode: { i: number; start: number } | null = null;
-  let hop = -10;
+  let burst = -10;
+  let born = -1;
   let running = false;
   let raf = 0;
   let mouseX = 0;
@@ -425,17 +378,16 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
     // Travel: the helix rises and turns so card `shown` sits in front of you.
     world.position.y = shown * DY;
     world.rotation.y = -shown * TURN;
-    totem.rotation.y = t * 0.25;
-    for (const p of pieces) p.mesh.rotation.y += p.spin * dt;
-    // The easter-egg hop: up, squash, settle.
-    const h = t - hop;
-    totem.position.y = h < 0.9 ? Math.sin((h / 0.9) * Math.PI) * 0.9 : 0;
-    totem.scale.set(1, h < 0.9 ? 1 + Math.sin((h / 0.9) * Math.PI * 2) * 0.06 : 1, 1);
-
-    // Particles rise with the scroll and swirl faster while it moves.
+    // The word: assembles once, shimmers, scatters with scroll speed, bursts on a click.
+    if (born < 0) born = t;
     uniforms.uTime.value = t;
-    uniforms.uRise.value = shown * DY * 0.8;
-    uniforms.uSpin.value = -shown * TURN + speed * 0.05;
+    uniforms.uAssemble.value = Math.min(1, (t - born) / 2.4);
+    uniforms.uScatter.value += (Math.min(1, Math.abs(speed) * 0.6) - uniforms.uScatter.value) * Math.min(1, dt * 4);
+    const b = t - burst;
+    uniforms.uBurst.value = b < 1.4 ? Math.sin(Math.min(1, b / 1.4) * Math.PI) * (1 - b / 1.4) * 2.2 : 0;
+    ray.setFromCamera(ndc, camera);
+    if (inside && ray.ray.intersectPlane(wordPlane, hitPoint)) uniforms.uMouse.value.set(hitPoint.x - word.position.x, hitPoint.y - word.position.y, 0);
+    else uniforms.uMouse.value.set(99, 99, 0);
 
     // Gentle camera parallax with the pointer.
     camera.position.x += (mouseX * 0.45 - camera.position.x) * Math.min(1, dt * 3);
@@ -512,11 +464,10 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
     },
     setTheme(next) {
       th = next;
-      outline.color.set(th.ink);
       const dark = isDark(th);
       uniforms.uDark.value = dark ? 1 : 0;
-      pMat.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
-      pMat.needsUpdate = true;
+      wMat.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
+      wMat.needsUpdate = true;
       for (const it of items) {
         paint(it.g, it.c, it.c.title, fonts, th);
         it.tex.needsUpdate = true;
@@ -524,15 +475,18 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
       if (!running) renderer.render(scene, camera);
     },
     bump() {
-      hop = clock.elapsedTime;
+      burst = clock.elapsedTime;
     },
     pick(x, y) {
       ndc.set((x / size.w) * 2 - 1, -(y / size.h) * 2 + 1);
-      const h = hit([totem, ...items.map((i) => i.mesh)]);
-      if (!h) return null;
-      if (h.object.userData.index === undefined) return "core";
-      const i = h.object.userData.index as number;
-      return items[i].mat.opacity > 0.4 ? i : null;
+      const h = hit(items.map((i) => i.mesh));
+      if (h) {
+        const i = h.object.userData.index as number;
+        if (items[i].mat.opacity > 0.4) return i;
+      }
+      // Anywhere on the word itself.
+      if (ray.ray.intersectPlane(wordPlane, hitPoint) && Math.abs(hitPoint.x) < WORD_W / 2 && Math.abs(hitPoint.y) < 1.6) return "core";
+      return null;
     },
     dispose() {
       cancelAnimationFrame(raf);
@@ -542,12 +496,8 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
         it.mat.dispose();
       });
       geo.dispose();
-      geos.forEach((g) => g.dispose());
-      toonMats.forEach((m) => m.dispose());
-      outline.dispose();
-      steps.dispose();
-      pGeo.dispose();
-      pMat.dispose();
+      wGeo.dispose();
+      wMat.dispose();
       renderer.dispose();
     },
   };
