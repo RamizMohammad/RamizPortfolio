@@ -37,7 +37,7 @@ const TEX_W = 1024;
 const TEX_H = 720;
 /** Textures are drawn at this multiple of the layout size, so text stays sharp up close. */
 const Q = 1.6;
-const CARD_W = 3.8;
+const CARD_W = 4;
 const CARD_H = (CARD_W * TEX_H) / TEX_W;
 const RING = 4.3;
 /** Vertical gap between stops on the helix, and how far round each one is. */
@@ -179,6 +179,50 @@ function decoding(title: string, t: number) {
   return out;
 }
 
+/**
+ * The card surface: the painted texture, rippling and leaning with the journey's speed, splitting into
+ * RGB fringes as it moves, and glitching in slices while its title decodes.
+ */
+function cardMaterial(map: THREE.Texture) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.FrontSide,
+    uniforms: { map: { value: map }, uOpacity: { value: 1 }, uVel: { value: 0 }, uTime: { value: 0 }, uGlitch: { value: 0 } },
+    vertexShader: /* glsl */ `
+      uniform float uVel, uTime;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        // Lean into the motion and ripple like a flag in the wind.
+        p.x += (uv.y - 0.5) * uVel * 0.35;
+        p.z += sin(uv.y * 5.0 + uTime * 5.0) * 0.12 * abs(uVel) + sin(uv.x * 4.0 + uTime * 3.0) * 0.08 * abs(uVel);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D map;
+      uniform float uOpacity, uVel, uTime, uGlitch;
+      varying vec2 vUv;
+      float rand(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main() {
+        vec2 uv = vUv;
+        // Glitch: horizontal slices jump sideways while the title decodes.
+        float band = floor(uv.y * 24.0);
+        float jump = step(0.72, rand(vec2(band, floor(uTime * 18.0)))) * (rand(vec2(band, 3.1)) - 0.5);
+        uv.x += jump * 0.06 * uGlitch;
+        // RGB split along the direction of travel.
+        vec2 off = vec2(0.0, 0.012) * uVel + vec2(0.008, 0.0) * uGlitch;
+        vec4 g = texture2D(map, uv);
+        float r = texture2D(map, uv + off).r;
+        float b = texture2D(map, uv - off).b;
+        float a = max(g.a, max(texture2D(map, uv + off).a, texture2D(map, uv - off).a));
+        gl_FragColor = vec4(r, g.g, b, a * uOpacity);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
 export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts: Fonts, theme: Theme, onActive: (i: number) => void): Orbit {
   let th = theme;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
@@ -311,7 +355,7 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
     const tex = new THREE.CanvasTexture(can);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.FrontSide, toneMapped: false });
+    const mat = cardMaterial(tex);
     const mesh = new THREE.Mesh(geo, mat);
     const a = i * TURN;
     const holder = new THREE.Group();
@@ -320,7 +364,7 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
     holder.add(mesh);
     world.add(holder);
     mesh.userData.index = i;
-    return { c, g, tex, mat, mesh, holder, a, i, tilt: new THREE.Vector2(), lift: 0 };
+    return { c, g, tex, mat, mesh, holder, a, i, op: 1, tilt: new THREE.Vector2(), lift: 0 };
   });
 
   // State.
@@ -374,13 +418,24 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
     uniforms.uScatter.value += (Math.min(1, Math.abs(speed) * 0.6) - uniforms.uScatter.value) * Math.min(1, dt * 4);
 
     // Gentle camera parallax with the pointer.
+    // Speed: how fast the journey is moving right now, -1..1. Drives the camera surge and the cards'
+    // ripple and colour split.
+    const vel = Math.max(-1, Math.min(1, speed * 0.55));
+    const surge = Math.abs(vel);
     camera.position.x += (mouseX * 0.45 - camera.position.x) * Math.min(1, dt * 3);
     camera.position.y += (0.3 - mouseY * 0.3 - camera.position.y) * Math.min(1, dt * 3);
+    camera.position.z += (12 + surge * 2.2 - camera.position.z) * Math.min(1, dt * 4);
     camera.lookAt(0, 0, 0);
+    camera.rotation.z += (-vel * 0.06 - camera.rotation.z) * Math.min(1, dt * 4);
+    const fov = 38 + surge * 7;
+    if (Math.abs(camera.fov - fov) > 0.01) {
+      camera.fov += (fov - camera.fov) * Math.min(1, dt * 4);
+      camera.updateProjectionMatrix();
+    }
 
     // Which card the pointer is over.
     const over = inside ? hit(items.map((it) => it.mesh)) : undefined;
-    const nextHover = over && items[over.object.userData.index as number].mat.opacity > 0.4 ? (over.object.userData.index as number) : -1;
+    const nextHover = over && items[over.object.userData.index as number].op > 0.4 ? (over.object.userData.index as number) : -1;
     if (nextHover !== hover) {
       hover = nextHover;
       canvas.style.cursor = hover >= 0 ? "pointer" : "";
@@ -393,7 +448,14 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
       if (a > Math.PI) a -= Math.PI * 2;
       if (a < -Math.PI) a += Math.PI * 2;
       const facing = Math.max(0, Math.cos(a));
-      it.mat.opacity = Math.max(0.05, Math.min(1, 1.1 - Math.abs(rel) * 0.75)) * (0.2 + 0.8 * facing);
+      it.op = Math.max(0.05, Math.min(1, 1.1 - Math.abs(rel) * 0.55)) * (0.2 + 0.8 * facing);
+      const u = it.mat.uniforms;
+      u.uOpacity.value = it.op;
+      u.uTime.value = t;
+      u.uVel.value = vel;
+      // Idle float: every card bobs and sways a little, out of step with its neighbours.
+      it.holder.position.y = -it.i * DY + Math.sin(t * 0.9 + it.i * 1.7) * 0.07;
+      it.holder.rotation.z = Math.sin(t * 0.7 + it.i * 2.3) * 0.025;
       // Cards lean towards the pointer: the front one always, any card you hover more so.
       const front = Math.max(0, 1 - Math.abs(rel));
       const pull = it.i === hover ? 1 : front * 0.6;
@@ -414,6 +476,7 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
     if (decode) {
       const it = items[decode.i];
       const k = Math.min(1, (t - decode.start) / 0.75);
+      it.mat.uniforms.uGlitch.value = k < 1 ? 1 - k : 0;
       paint(it.g, it.c, k < 1 ? decoding(it.c.title, k) : it.c.title, fonts, th);
       it.tex.needsUpdate = true;
       if (k >= 1) decode = null;
@@ -463,7 +526,7 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
       const h = hit(items.map((i) => i.mesh));
       if (!h) return null;
       const i = h.object.userData.index as number;
-      return items[i].mat.opacity > 0.4 ? i : null;
+      return items[i].op > 0.4 ? i : null;
     },
     dispose() {
       cancelAnimationFrame(raf);
