@@ -219,6 +219,11 @@ html.js .in .wave { animation-delay: 500ms }
 .orbit[data-mode="orbit"] { height: calc(100svh + var(--n) * 55vh) }
 /* Full bleed: the stage spans the whole window, on the page's own background, while the page scrolls. */
 .orbit-stage { position: sticky; top: var(--nav-h); height: calc(100svh - var(--nav-h)); width: 100vw; margin-left: calc(50% - 50vw) }
+/* The pinned column: the section's heading, scaled to sit beside the scene. */
+.orbit-aside .t-display { font-size: clamp(56px, 6vw, 104px) }
+.orbit-aside .odo { width: min(100%, 300px); rotate: 0deg }
+@media (max-height: 820px) { .orbit-aside .orbit-blurb { display: none } .orbit-aside { gap: 18px } .orbit-aside .t-display { font-size: clamp(48px, 5vw, 80px) } }
+@media (max-height: 720px) { .orbit-aside .orbit-side > a { display: none } .orbit-aside .odo { padding: 12px 16px } .orbit-aside nav li button { padding-block: 2px } }
 /* Particles and cards fade out at the top and bottom instead of being cut off. */
 .orbit-stage canvas { mask-image: linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent) }
 /* The plain list: the site's sticker cards, each with an offset shadow in its stop's colour. */

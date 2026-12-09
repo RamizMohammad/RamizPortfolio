@@ -1,8 +1,8 @@
 /**
  * The Experience orbit: every stop is a card in the site's own style (white sticker, ink outline,
- * offset shadow) on a helix around a huge EXPERIENCE spelled in particles. Scrolling down rises through
- * the helix, one stop at a time; the card in front decodes its title, the cards lean towards the
- * pointer, and the word's particles ripple away from it. Follows light and dark
+ * offset shadow) on a helix around a huge upright EXPERIENCE spelled in particles. Scrolling down
+ * rises through the helix, one stop at a time; the card in front decodes its title and the cards lean
+ * towards the pointer. Follows light and dark
  * mode. Plain three.js, loaded only on desktop once the section is near (see ExperienceOrbit.tsx).
  */
 import * as THREE from "three";
@@ -28,10 +28,8 @@ export type Orbit = {
   resize: (w: number, h: number, shift: number) => void;
   setRunning: (on: boolean) => void;
   setTheme: (t: Theme) => void;
-  /** Bursts the word apart and back together (the easter egg). */
-  bump: () => void;
-  /** Card index under a point (CSS px in the canvas), or "core", or null. */
-  pick: (x: number, y: number) => number | "core" | null;
+  /** Card index under a point (CSS px in the canvas), or null. */
+  pick: (x: number, y: number) => number | null;
   dispose: () => void;
 };
 
@@ -191,9 +189,9 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
   const world = new THREE.Group();
   scene.add(world);
 
-  // The word: EXPERIENCE spelled in particles behind the cards. It assembles from a scattered cloud
-  // when you arrive, ripples away from the pointer, scatters a little while you scroll, and bursts
-  // apart and back together when clicked.
+  // The word: EXPERIENCE spelled in particles, standing upright down the middle of the helix like a
+  // spine. It assembles from a scattered cloud when you arrive, shimmers, and loosens a little while
+  // you scroll. It doesn't react to the pointer.
   const sample = document.createElement("canvas");
   const sg = sample.getContext("2d", { willReadFrequently: true })!;
   const FONT_PX = 320;
@@ -212,7 +210,7 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
   // Keep it to about 9,000 dots whatever the font.
   const keep = Math.min(1, 9000 / filled.length);
   const dots = filled.filter(() => Math.random() < keep);
-  const WORD_W = 12;
+  const WORD_W = 8.6;
   const scale = WORD_W / sample.width;
   const N = dots.length;
   const aTarget = new Float32Array(N * 3);
@@ -221,11 +219,12 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
   const c3 = new THREE.Color();
   for (let i = 0; i < N; i++) {
     const [x, y] = dots[i];
-    const tx = (x - sample.width / 2) * scale;
-    const ty = -(y - sample.height / 2) * scale;
-    aTarget.set([tx, ty, (Math.random() - 0.5) * 0.25], i * 3);
+    // Turned upright, reading top to bottom.
+    const along = (x - sample.width / 2) * scale;
+    const across = -(y - sample.height / 2) * scale;
+    aTarget.set([-across, -along, (Math.random() - 0.5) * 0.25], i * 3);
     aRand.set([Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random()], i * 4);
-    // Colour sweeps through the brand palette from left to right.
+    // Colour sweeps through the brand palette from top to bottom.
     const k = (x / sample.width) * (BRAND.length - 1);
     c3.set(BRAND[Math.floor(k)]).lerp(new THREE.Color(BRAND[Math.min(BRAND.length - 1, Math.ceil(k))]), k % 1);
     aCol.set([c3.r, c3.g, c3.b], i * 3);
@@ -240,8 +239,6 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
     uTime: { value: 0 },
     uAssemble: { value: 0 },
     uScatter: { value: 0 },
-    uBurst: { value: 0 },
-    uMouse: { value: new THREE.Vector3(99, 99, 0) },
     uPixel: { value: 600 },
     uDark: { value: isDark(th) ? 1 : 0 },
   };
@@ -254,30 +251,23 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
       attribute vec3 aTarget;
       attribute vec4 aRand;
       attribute vec3 aColor;
-      uniform float uTime, uAssemble, uScatter, uBurst, uPixel;
-      uniform vec3 uMouse;
+      uniform float uTime, uAssemble, uScatter, uPixel;
       varying vec3 vColor;
       varying float vAlpha;
       void main() {
         // Each dot flies in from its own spot in a wide cloud, a little after its neighbours.
-        vec3 cloud = aTarget * 0.4 + aRand.xyz * vec3(11.0, 7.0, 6.0);
+        vec3 cloud = aTarget * 0.4 + aRand.xyz * vec3(7.0, 9.0, 6.0);
         float k = clamp((uAssemble * 1.6 - aRand.w * 0.6), 0.0, 1.0);
         k = 1.0 - pow(1.0 - k, 3.0);
         vec3 p = mix(cloud, aTarget, k);
         // Always alive: a slow shimmer.
         p += vec3(sin(uTime * 1.3 + aRand.w * 40.0), cos(uTime * 1.1 + aRand.x * 30.0), sin(uTime * 0.9 + aRand.y * 20.0)) * 0.035;
-        // Scroll and click push the dots outward along their own direction.
-        p += aRand.xyz * (uScatter * 0.9 + uBurst * 3.5);
-        // The pointer clears a hole that closes behind it.
-        vec2 d = p.xy - uMouse.xy;
-        float dist = length(d);
-        float push = smoothstep(1.6, 0.0, dist);
-        p.xy += normalize(d + 0.0001) * push * 0.9;
-        p.z += push * 0.6;
+        // Scrolling loosens the dots outward along their own direction.
+        p += aRand.xyz * uScatter * 0.8;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
         float twinkle = 0.75 + 0.25 * sin(uTime * 2.2 + aRand.w * 60.0);
-        gl_PointSize = (0.07 + push * 0.05) * uPixel * twinkle / -mv.z;
+        gl_PointSize = 0.065 * uPixel * twinkle / -mv.z;
         vColor = aColor;
         vAlpha = mix(0.35, 1.0, k);
       }`,
@@ -295,10 +285,8 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
   });
   const word = new THREE.Points(wGeo, wMat);
   word.frustumCulled = false;
-  word.position.set(0, 0, -2.5);
+  word.position.set(0, 0, -1.2);
   scene.add(word);
-  const wordPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 2.5);
-  const hitPoint = new THREE.Vector3();
 
   // The cards: gently curved planes on a helix around the word, each with its own canvas texture.
   const geo = new THREE.PlaneGeometry(CARD_W, CARD_H, 40, 1);
@@ -341,7 +329,6 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
   let active = -1;
   let hover = -1;
   let decode: { i: number; start: number } | null = null;
-  let burst = -10;
   let born = -1;
   let running = false;
   let raf = 0;
@@ -378,16 +365,11 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
     // Travel: the helix rises and turns so card `shown` sits in front of you.
     world.position.y = shown * DY;
     world.rotation.y = -shown * TURN;
-    // The word: assembles once, shimmers, scatters with scroll speed, bursts on a click.
+    // The word: assembles once, shimmers, loosens with scroll speed.
     if (born < 0) born = t;
     uniforms.uTime.value = t;
     uniforms.uAssemble.value = Math.min(1, (t - born) / 2.4);
     uniforms.uScatter.value += (Math.min(1, Math.abs(speed) * 0.6) - uniforms.uScatter.value) * Math.min(1, dt * 4);
-    const b = t - burst;
-    uniforms.uBurst.value = b < 1.4 ? Math.sin(Math.min(1, b / 1.4) * Math.PI) * (1 - b / 1.4) * 2.2 : 0;
-    ray.setFromCamera(ndc, camera);
-    if (inside && ray.ray.intersectPlane(wordPlane, hitPoint)) uniforms.uMouse.value.set(hitPoint.x - word.position.x, hitPoint.y - word.position.y, 0);
-    else uniforms.uMouse.value.set(99, 99, 0);
 
     // Gentle camera parallax with the pointer.
     camera.position.x += (mouseX * 0.45 - camera.position.x) * Math.min(1, dt * 3);
@@ -474,19 +456,12 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
       }
       if (!running) renderer.render(scene, camera);
     },
-    bump() {
-      burst = clock.elapsedTime;
-    },
     pick(x, y) {
       ndc.set((x / size.w) * 2 - 1, -(y / size.h) * 2 + 1);
       const h = hit(items.map((i) => i.mesh));
-      if (h) {
-        const i = h.object.userData.index as number;
-        if (items[i].mat.opacity > 0.4) return i;
-      }
-      // Anywhere on the word itself.
-      if (ray.ray.intersectPlane(wordPlane, hitPoint) && Math.abs(hitPoint.x) < WORD_W / 2 && Math.abs(hitPoint.y) < 1.6) return "core";
-      return null;
+      if (!h) return null;
+      const i = h.object.userData.index as number;
+      return items[i].mat.opacity > 0.4 ? i : null;
     },
     dispose() {
       cancelAnimationFrame(raf);

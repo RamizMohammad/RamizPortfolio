@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { findEgg } from "@/components/eggs";
 import { lensTags } from "@/content/lens";
 import type { TimelineEntry } from "@/content/timeline";
@@ -45,14 +45,16 @@ const subscribe = (cb: () => void) => {
 const wantsOrbit = () => window.matchMedia(WIDE).matches && webgl();
 
 /**
- * The Experience orbit. On wide screens with motion allowed and WebGL available, the section pins
- * and scrolling turns a three.js ring of glass cards (orbit/scene.ts) from the first stop to today;
- * the list on the left shows where you are and jumps to a stop. three.js is only fetched once the
- * section is near. Everywhere else, and for screen readers always, the same stops are a plain list.
+ * The Experience orbit. On wide screens with motion allowed and WebGL available, the whole section
+ * pins: the heading, odometer and stop list sit in a column on the left, and scrolling travels a
+ * three.js helix of cards round a vertical particle EXPERIENCE on the right (orbit/scene.ts).
+ * three.js is only fetched once the section is near. Everywhere else, and for screen readers always,
+ * the heading sits on top and the stops are a plain list.
  */
-export default function ExperienceOrbit({ stops }: { stops: Stop[] }) {
+export default function ExperienceOrbit({ stops, text, side }: { stops: Stop[]; text: ReactNode; side: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const aside = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const orbit = useRef<Orbit | null>(null);
   const wide = useSyncExternalStore(subscribe, wantsOrbit, () => false);
@@ -82,12 +84,23 @@ export default function ExperienceOrbit({ stops }: { stops: Stop[] }) {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => o?.setProgress(progress()));
     };
+    // Centre the scene in the space right of the column.
     const size = () => {
       const w = st.clientWidth;
       const h = st.clientHeight;
-      o?.resize(w, h, w >= 1280 ? w * 0.09 : w * 0.06);
+      const col = aside.current ? aside.current.getBoundingClientRect().right - st.getBoundingClientRect().left : 0;
+      o?.resize(w, h, col / 2);
     };
     const run = () => o?.setRunning(visible && !document.hidden);
+
+    // The heading column is re-rendered here after the page's reveal-on-scroll observer has run, so
+    // reveal it ourselves when the stage comes into view.
+    const reveal = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      st.querySelectorAll("[data-reveal]:not(.in)").forEach((el) => el.classList.add("in"));
+      reveal.disconnect();
+    });
+    reveal.observe(st);
 
     // Load three.js and build the scene once the section is within a screen of the viewport.
     const near = new IntersectionObserver(
@@ -140,6 +153,7 @@ export default function ExperienceOrbit({ stops }: { stops: Stop[] }) {
     document.addEventListener("visibilitychange", run);
     return () => {
       disposed = true;
+      reveal.disconnect();
       near.disconnect();
       seen.disconnect();
       ro.disconnect();
@@ -167,51 +181,58 @@ export default function ExperienceOrbit({ stops }: { stops: Stop[] }) {
     if (!o) return;
     const r = e.currentTarget.getBoundingClientRect();
     const hit = o.pick(e.clientX - r.left, e.clientY - r.top);
-    if (hit === "core") {
-      o.bump();
-      findEgg("honk");
-    } else if (typeof hit === "number" && hit !== active) jump(hit);
+    if (typeof hit !== "number") return;
+    if (hit === active) findEgg("honk");
+    else jump(hit);
   };
 
   const now = stops[active];
 
   return (
     <div ref={root} data-mode={mode} className="orbit relative" style={{ ["--n" as string]: stops.length }}>
-      {mode === "orbit" && (
+      {mode === "orbit" ? (
         <div ref={stage} className="orbit-stage overflow-hidden">
           <canvas ref={canvas} onClick={onClick} className={`absolute inset-0 h-full w-full transition-opacity duration-1000 ${ready ? "opacity-100" : "opacity-0"}`} aria-hidden="true" />
-          {!ready && <p className="t-label muted absolute inset-0 grid place-items-center">Warming up the orbit…</p>}
+          {!ready && <p className="t-label muted absolute inset-y-0 right-0 grid w-[62%] place-items-center">Warming up the orbit…</p>}
 
-          {/* Where you are, and a way to jump to any stop. */}
-          <nav aria-label="Experience stops" className="absolute bottom-10 left-[var(--edge)] z-[1] grid w-[min(360px,30vw)] gap-3 font-mono">
-            <p className="t-micro muted">Where have I been?</p>
-            <ol className="grid gap-1">
-              {stops.map((s, i) => (
-                <li key={s.n}>
-                  <button
-                    type="button"
-                    onClick={() => jump(i)}
-                    aria-current={i === active ? "step" : undefined}
-                    className={`group flex w-fit max-w-full items-baseline gap-2 rounded-full border-[1.5px] px-2.5 py-1 text-left text-[12px] uppercase tracking-[0.08em] transition-colors duration-300 ${i === active ? "border-ink bg-[var(--tone)] text-[#121016]" : "border-transparent text-muted hover:text-ink"}`}
-                    style={{ ["--tone" as string]: s.tone }}
-                  >
-                    <span aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-0.5">{i === active ? "→" : "–"}</span>
-                    <span className="truncate">
-                      {Math.floor(s.t.span?.[0] ?? 0)} · {s.t.org}
-                      {s.current ? " · now" : s.t.org !== s.t.kind ? ` · ${s.t.kind}` : ""}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-            <p className="t-micro muted">Scroll to travel · poke the word</p>
-          </nav>
+          {/* The section's own heading, odometer and stops, pinned beside the scene. */}
+          <div ref={aside} className="orbit-aside absolute inset-y-0 left-[var(--edge)] z-[1] grid w-[min(440px,34vw)] content-center gap-7">
+            {text}
+            <nav aria-label="Experience stops" className="grid gap-2.5 font-mono">
+              <p className="t-micro muted">Where have I been?</p>
+              <ol className="grid gap-1">
+                {stops.map((s, i) => (
+                  <li key={s.n}>
+                    <button
+                      type="button"
+                      onClick={() => jump(i)}
+                      aria-current={i === active ? "step" : undefined}
+                      className={`group flex w-fit max-w-full items-baseline gap-2 rounded-full border-[1.5px] px-2.5 py-1 text-left text-[12px] uppercase tracking-[0.08em] transition-colors duration-300 ${i === active ? "border-ink bg-[var(--tone)] text-[#121016]" : "border-transparent text-muted hover:text-ink"}`}
+                      style={{ ["--tone" as string]: s.tone }}
+                    >
+                      <span aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-0.5">{i === active ? "→" : "–"}</span>
+                      <span className="truncate">
+                        {Math.floor(s.t.span?.[0] ?? 0)} · {s.t.org}
+                        {s.current ? " · now" : s.t.org !== s.t.kind ? ` · ${s.t.kind}` : ""}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+            {side}
+          </div>
           <p className="t-micro absolute right-[var(--edge)] top-6 z-[1] rounded-full border-[1.5px] border-ink bg-card px-3 py-1.5 font-mono" aria-hidden="true">
-            {now.n} / {now.of} · {Math.floor(now.t.span?.[0] ?? 0)}
+            {now.n} / {now.of} · {Math.floor(now.t.span?.[0] ?? 0)} · scroll ↓
           </p>
           <p className="sr-only" aria-live="polite">
             {now.t.title} at {now.t.org}, {now.t.period}
           </p>
+        </div>
+      ) : (
+        <div className="grid gap-10 pb-12 pt-16 lg:grid-cols-[1fr_auto] lg:items-start">
+          {text}
+          {side}
         </div>
       )}
 
