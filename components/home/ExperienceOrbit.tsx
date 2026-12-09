@@ -204,7 +204,7 @@ export default function ExperienceOrbit({ stops }: { stops: Stop[] }) {
                 </li>
               ))}
             </ol>
-            <p className="t-micro muted">Scroll to turn · poke the totem</p>
+            <p className="t-micro muted">Scroll to travel · poke the totem</p>
           </nav>
           <p className="t-micro absolute right-[var(--edge)] top-6 z-[1] rounded-full border-[1.5px] border-ink bg-card px-3 py-1.5 font-mono" aria-hidden="true">
             {now.n} / {now.of} · {Math.floor(now.t.span?.[0] ?? 0)}

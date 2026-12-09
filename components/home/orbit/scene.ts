@@ -1,7 +1,8 @@
 /**
  * The Experience orbit: every stop is a card in the site's own style (white sticker, ink outline,
- * offset shadow) on a ring around a totem of chunky toy shapes in the brand colours, with confetti
- * drifting about. Scroll turns the ring; the card in front decodes its title. Follows light and dark
+ * offset shadow) on a helix down a totem of chunky toy shapes in the brand colours, wrapped in
+ * swirling particles. Scrolling down rises through the helix, one stop at a time; the card in front
+ * decodes its title, and the cards lean towards the pointer. Follows light and dark
  * mode. Plain three.js, loaded only on desktop once the section is near (see ExperienceOrbit.tsx).
  */
 import * as THREE from "three";
@@ -39,7 +40,10 @@ const TEX_W = 1024;
 const TEX_H = 660;
 const CARD_W = 3.5;
 const CARD_H = (CARD_W * TEX_H) / TEX_W;
-const RING = 4.9;
+const RING = 4.3;
+/** Vertical gap between stops on the helix, and how far round the totem each one is. */
+const DY = 2.9;
+const TURN = 0.95;
 const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&@*+=";
 const BRAND = ["#f47a9a", "#d4f25b", "#b9a6f5", "#5fd3a4", "#2f5bea", "#ffcf3a"];
 
@@ -211,12 +215,13 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
-  camera.position.set(0, 0.5, 11.5);
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+  camera.position.set(0, 0.3, 12);
 
+  // Everything that travels: the totem and the cards. It rises and turns as you scroll down.
   const world = new THREE.Group();
-  world.rotation.x = 0.05;
   scene.add(world);
+  const span = (cards.length - 1) * DY;
 
   // Light for the toon shading: one key light and a soft fill.
   const sun = new THREE.DirectionalLight(0xffffff, 2.6);
@@ -228,14 +233,13 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
   steps.magFilter = THREE.NearestFilter;
   steps.needsUpdate = true;
 
-  // The totem: toy shapes stacked in a lazy spiral, each outlined in ink.
+  // The totem: toy shapes stacked in a lazy spiral the whole height of the journey, outlined in ink.
   const geos = shapes();
   const outline = new THREE.MeshBasicMaterial({ color: th.ink, side: THREE.BackSide });
   const toonMats = BRAND.map((c) => new THREE.MeshToonMaterial({ color: c, gradientMap: steps }));
   const totem = new THREE.Group();
   const pieces: { mesh: THREE.Group; spin: number }[] = [];
-  const COUNT = 17;
-  for (let k = 0; k < COUNT; k++) {
+  for (let k = 0, y = 8; y > -span - 8; k++, y -= 0.64) {
     const geo = geos[(k * 3) % geos.length];
     const piece = new THREE.Group();
     const body = new THREE.Mesh(geo, toonMats[k % toonMats.length]);
@@ -243,39 +247,108 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
     edge.scale.setScalar(1.09);
     piece.add(edge, body);
     const a = k * 0.9;
-    piece.position.set(Math.cos(a) * 0.32, (k - (COUNT - 1) / 2) * 0.62, Math.sin(a) * 0.32);
+    piece.position.set(Math.cos(a) * 0.32, y, Math.sin(a) * 0.32);
     piece.rotation.set(Math.sin(k) * 0.6, k * 0.7, Math.cos(k * 1.7) * 0.5);
-    const s = 0.9 + 0.25 * Math.sin(k * 2.1);
-    piece.scale.setScalar(s);
+    piece.scale.setScalar(0.9 + 0.25 * Math.sin(k * 2.1));
     totem.add(piece);
     pieces.push({ mesh: piece, spin: (k % 2 ? 1 : -1) * (0.2 + (k % 3) * 0.12) });
   }
   world.add(totem);
 
-  // Confetti: little squares and dots in the brand colours, floating in a loose cylinder.
-  const P = 520;
-  const pos = new Float32Array(P * 3);
-  const col = new Float32Array(P * 3);
+  // Particles: soft glowing dots in the brand colours. Most swirl in streams around the totem, the
+  // rest gather in drifting clouds; all of them rise, twinkle, and rush past faster as you scroll.
+  const P = 2600;
+  const seed = new Float32Array(P * 4);
+  const pCol = new Float32Array(P * 3);
+  const pSize = new Float32Array(P);
   const c3 = new THREE.Color();
+  const clouds = Array.from({ length: 9 }, (_, i) => ({ r: 2.6 + (i % 3) * 1.6, a: i * 2.3, h: (i * 0.37) % 1 }));
   for (let i = 0; i < P; i++) {
-    const r = 1.4 + Math.pow(Math.random(), 0.6) * 7.5;
-    const a = Math.random() * Math.PI * 2;
-    pos[i * 3] = Math.cos(a) * r;
-    pos[i * 3 + 1] = (Math.random() - 0.5) * 11;
-    pos[i * 3 + 2] = Math.sin(a) * r;
-    c3.set(BRAND[i % BRAND.length]);
-    col.set([c3.r, c3.g, c3.b], i * 3);
+    const kind = i % 10;
+    let r: number;
+    let a: number;
+    let h: number;
+    if (kind < 5) {
+      // Streams around the totem.
+      r = 0.7 + Math.random() * 1.8;
+      a = Math.random() * Math.PI * 2;
+      h = Math.random();
+    } else if (kind < 8) {
+      // Clouds.
+      const cl = clouds[i % clouds.length];
+      r = cl.r + (Math.random() - 0.5) * 1.2;
+      a = cl.a + (Math.random() - 0.5) * 0.6;
+      h = cl.h + (Math.random() - 0.5) * 0.08;
+    } else {
+      // A loose scatter everywhere.
+      r = 2 + Math.random() * 8;
+      a = Math.random() * Math.PI * 2;
+      h = Math.random();
+    }
+    seed.set([r, a, h, 0.4 + Math.random() * 1.2], i * 4);
+    c3.set(BRAND[(i * 7) % BRAND.length]);
+    pCol.set([c3.r, c3.g, c3.b], i * 3);
+    pSize[i] = kind < 5 ? 0.05 + Math.random() * 0.08 : kind < 8 ? 0.07 + Math.random() * 0.13 : 0.04 + Math.random() * 0.06;
   }
   const pGeo = new THREE.BufferGeometry();
-  pGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  pGeo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  const pMat = new THREE.PointsMaterial({ size: 0.11, vertexColors: true, transparent: true, depthWrite: false, opacity: 0.9 });
-  const confetti = new THREE.Points(pGeo, pMat);
-  world.add(confetti);
+  pGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(P * 3), 3));
+  pGeo.setAttribute("aSeed", new THREE.BufferAttribute(seed, 4));
+  pGeo.setAttribute("aColor", new THREE.BufferAttribute(pCol, 3));
+  pGeo.setAttribute("aSize", new THREE.BufferAttribute(pSize, 1));
+  const isDark = (t: Theme) => new THREE.Color(t.card).getHSL({ h: 0, s: 0, l: 0 }).l < 0.4;
+  const uniforms = {
+    uTime: { value: 0 },
+    uRise: { value: 0 },
+    uSpin: { value: 0 },
+    uPixel: { value: 600 },
+    uDark: { value: isDark(th) ? 1 : 0 },
+    uRange: { value: 16 },
+  };
+  const pMat = new THREE.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    blending: isDark(th) ? THREE.AdditiveBlending : THREE.NormalBlending,
+    vertexShader: /* glsl */ `
+      attribute vec4 aSeed;
+      attribute vec3 aColor;
+      attribute float aSize;
+      uniform float uTime, uRise, uSpin, uPixel, uRange;
+      varying vec3 vColor;
+      varying float vFade;
+      void main() {
+        float speed = aSeed.w;
+        float swirl = aSeed.x < 2.6 ? 0.35 : 0.08;
+        float ang = aSeed.y + uTime * speed * swirl + uSpin * (aSeed.x < 2.6 ? 1.0 : 0.4);
+        float r = aSeed.x + sin(uTime * 0.6 + aSeed.y * 5.0) * 0.18;
+        float h = mod(aSeed.z * uRange + uTime * (0.12 + speed * 0.18) + uRise, uRange) - uRange * 0.5;
+        vec3 p = vec3(cos(ang) * r, h, sin(ang) * r);
+        p.x += sin(uTime * 0.9 + aSeed.z * 31.0) * 0.1;
+        p.z += cos(uTime * 0.7 + aSeed.y * 9.0) * 0.1;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        float twinkle = 0.65 + 0.35 * sin(uTime * (1.5 + speed * 2.0) + aSeed.y * 17.0);
+        gl_PointSize = aSize * uPixel * twinkle / -mv.z;
+        vFade = smoothstep(uRange * 0.5, uRange * 0.32, abs(h));
+        vColor = aColor;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uDark;
+      varying vec3 vColor;
+      varying float vFade;
+      void main() {
+        float d = length(gl_PointCoord - 0.5);
+        float a = pow(smoothstep(0.5, 0.0, d), 1.5);
+        float core = smoothstep(0.2, 0.0, d);
+        vec3 col = mix(vColor, vec3(1.0), core * 0.55 * uDark);
+        gl_FragColor = vec4(col, a * vFade * (uDark > 0.5 ? 0.9 : 0.75));
+      }`,
+  });
+  const dust = new THREE.Points(pGeo, pMat);
+  dust.frustumCulled = false;
+  scene.add(dust);
 
-  // The cards: gently curved planes on a ring, each with its own canvas texture.
-  const ring = new THREE.Group();
-  world.add(ring);
+  // The cards: gently curved planes on a helix down the totem, each with its own canvas texture.
   const geo = new THREE.PlaneGeometry(CARD_W, CARD_H, 40, 1);
   {
     const bend = 8;
@@ -288,7 +361,6 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
     }
     a.needsUpdate = true;
   }
-  const step = (Math.PI * 2) / cards.length;
   const items = cards.map((c, i) => {
     const can = document.createElement("canvas");
     can.width = TEX_W;
@@ -300,68 +372,104 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
     tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.FrontSide, toneMapped: false });
     const mesh = new THREE.Mesh(geo, mat);
-    const a = i * step;
+    const a = i * TURN;
     const holder = new THREE.Group();
-    holder.position.set(Math.sin(a) * RING, (i % 2 ? -1 : 1) * 0.08, Math.cos(a) * RING);
+    holder.position.set(Math.sin(a) * RING, -i * DY, Math.cos(a) * RING);
     holder.rotation.y = a;
-    holder.rotation.z = (i % 2 ? 1 : -1) * 0.03;
     holder.add(mesh);
-    ring.add(holder);
+    world.add(holder);
     mesh.userData.index = i;
-    return { c, g, tex, mat, mesh, holder, a };
+    return { c, g, tex, mat, mesh, holder, a, i, tilt: new THREE.Vector2(), lift: 0 };
   });
 
   // State.
   let target = 0;
   let shown = 0;
+  let speed = 0;
   let active = -1;
+  let hover = -1;
   let decode: { i: number; start: number } | null = null;
   let hop = -10;
   let running = false;
   let raf = 0;
   let mouseX = 0;
   let mouseY = 0;
+  let inside = false;
   const clock = new THREE.Clock();
   const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
   let size = { w: 1, h: 1 };
 
   const onMove = (ev: PointerEvent) => {
     const r = canvas.getBoundingClientRect();
     mouseX = ((ev.clientX - r.left) / r.width - 0.5) * 2;
     mouseY = ((ev.clientY - r.top) / r.height - 0.5) * 2;
+    inside = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+    ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
   };
   window.addEventListener("pointermove", onMove, { passive: true });
+
+  const hit = (objs: THREE.Object3D[]) => {
+    ray.setFromCamera(ndc, camera);
+    return ray.intersectObjects(objs, true)[0];
+  };
 
   const frame = () => {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, clock.getDelta());
     const t = clock.elapsedTime;
-    shown += (target - shown) * Math.min(1, dt * 5);
-    ring.rotation.y = -shown * step;
-    totem.rotation.y = t * 0.3 - shown * step * 0.6;
+    const prev = shown;
+    shown += (target - shown) * Math.min(1, dt * 4.5);
+    speed += ((shown - prev) / Math.max(dt, 0.001) - speed) * Math.min(1, dt * 6);
+
+    // Travel: the helix rises and turns so card `shown` sits in front of you.
+    world.position.y = shown * DY;
+    world.rotation.y = -shown * TURN;
+    totem.rotation.y = t * 0.25;
     for (const p of pieces) p.mesh.rotation.y += p.spin * dt;
     // The easter-egg hop: up, squash, settle.
     const h = t - hop;
-    const jumpY = h < 0.9 ? Math.sin((h / 0.9) * Math.PI) * 0.9 : 0;
-    totem.position.y = jumpY;
+    totem.position.y = h < 0.9 ? Math.sin((h / 0.9) * Math.PI) * 0.9 : 0;
     totem.scale.set(1, h < 0.9 ? 1 + Math.sin((h / 0.9) * Math.PI * 2) * 0.06 : 1, 1);
-    confetti.rotation.y = t * 0.025 - shown * step * 0.25;
-    // A little parallax with the pointer.
-    camera.position.x += (mouseX * 0.6 - camera.position.x) * Math.min(1, dt * 3);
-    camera.position.y += (0.5 - mouseY * 0.35 - camera.position.y) * Math.min(1, dt * 3);
+
+    // Particles rise with the scroll and swirl faster while it moves.
+    uniforms.uTime.value = t;
+    uniforms.uRise.value = shown * DY * 0.8;
+    uniforms.uSpin.value = -shown * TURN + speed * 0.05;
+
+    // Gentle camera parallax with the pointer.
+    camera.position.x += (mouseX * 0.45 - camera.position.x) * Math.min(1, dt * 3);
+    camera.position.y += (0.3 - mouseY * 0.3 - camera.position.y) * Math.min(1, dt * 3);
     camera.lookAt(0, 0, 0);
 
-    // Cards fade and shrink as they turn away from the front.
-    for (const it of items) {
-      let a = (it.a - shown * step) % (Math.PI * 2);
-      if (a > Math.PI) a -= Math.PI * 2;
-      if (a < -Math.PI) a += Math.PI * 2;
-      const facing = Math.cos(a);
-      it.mat.opacity = 0.1 + 0.9 * Math.pow(Math.max(0, facing), 2.4);
-      it.holder.scale.setScalar(0.86 + 0.14 * Math.max(0, facing));
+    // Which card the pointer is over.
+    const over = inside ? hit(items.map((it) => it.mesh)) : undefined;
+    const nextHover = over && items[over.object.userData.index as number].mat.opacity > 0.4 ? (over.object.userData.index as number) : -1;
+    if (nextHover !== hover) {
+      hover = nextHover;
+      canvas.style.cursor = hover >= 0 ? "pointer" : "";
     }
 
-    const idx = ((Math.round(shown) % cards.length) + cards.length) % cards.length;
+    for (const it of items) {
+      const rel = it.i - shown;
+      // Cards fade as they pass above or sink below, and as they turn away.
+      let a = (it.a - shown * TURN) % (Math.PI * 2);
+      if (a > Math.PI) a -= Math.PI * 2;
+      if (a < -Math.PI) a += Math.PI * 2;
+      const facing = Math.max(0, Math.cos(a));
+      it.mat.opacity = Math.max(0.06, Math.min(1, 1.15 - Math.abs(rel) * 0.55)) * (0.25 + 0.75 * facing);
+      // Cards lean towards the pointer: the front one always, any card you hover more so.
+      const front = Math.max(0, 1 - Math.abs(rel));
+      const pull = it.i === hover ? 1 : front * 0.6;
+      it.tilt.x += (mouseY * 0.3 * pull - it.tilt.x) * Math.min(1, dt * 6);
+      it.tilt.y += (mouseX * 0.4 * pull - it.tilt.y) * Math.min(1, dt * 6);
+      it.lift += ((it.i === hover ? 1 : 0) - it.lift) * Math.min(1, dt * 8);
+      it.mesh.rotation.set(it.tilt.x, it.tilt.y, 0);
+      it.mesh.position.z = it.lift * 0.35;
+      it.holder.scale.setScalar((0.84 + 0.16 * front) * (1 + it.lift * 0.04));
+    }
+
+    const idx = Math.max(0, Math.min(cards.length - 1, Math.round(shown)));
     if (idx !== active) {
       active = idx;
       decode = { i: idx, start: t };
@@ -392,6 +500,7 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
       // Shift the scene right on wide screens to leave room for the list on the left.
       camera.setViewOffset(w, h, -shift, 0, w, h);
       camera.updateProjectionMatrix();
+      uniforms.uPixel.value = (h * renderer.getPixelRatio()) / (2 * Math.tan((camera.fov * Math.PI) / 360));
     },
     setRunning(on) {
       if (on === running) return;
@@ -404,6 +513,10 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
     setTheme(next) {
       th = next;
       outline.color.set(th.ink);
+      const dark = isDark(th);
+      uniforms.uDark.value = dark ? 1 : 0;
+      pMat.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
+      pMat.needsUpdate = true;
       for (const it of items) {
         paint(it.g, it.c, it.c.title, fonts, th);
         it.tex.needsUpdate = true;
@@ -414,12 +527,12 @@ export function createOrbit(canvas: HTMLCanvasElement, cards: OrbitCard[], fonts
       hop = clock.elapsedTime;
     },
     pick(x, y) {
-      ray.setFromCamera(new THREE.Vector2((x / size.w) * 2 - 1, -(y / size.h) * 2 + 1), camera);
-      const hit = ray.intersectObjects([totem, ...items.map((i) => i.mesh)], true)[0];
-      if (!hit) return null;
-      if (hit.object.userData.index === undefined) return "core";
-      const i = hit.object.userData.index as number;
-      return items[i].mat.opacity > 0.5 ? i : null;
+      ndc.set((x / size.w) * 2 - 1, -(y / size.h) * 2 + 1);
+      const h = hit([totem, ...items.map((i) => i.mesh)]);
+      if (!h) return null;
+      if (h.object.userData.index === undefined) return "core";
+      const i = h.object.userData.index as number;
+      return items[i].mat.opacity > 0.4 ? i : null;
     },
     dispose() {
       cancelAnimationFrame(raf);

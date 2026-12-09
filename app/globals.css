@@ -219,6 +219,8 @@ html.js .in .wave { animation-delay: 500ms }
 .orbit[data-mode="orbit"] { height: calc(100svh + var(--n) * 55vh) }
 /* Full bleed: the stage spans the whole window, on the page's own background, while the page scrolls. */
 .orbit-stage { position: sticky; top: var(--nav-h); height: calc(100svh - var(--nav-h)); width: 100vw; margin-left: calc(50% - 50vw) }
+/* Particles and cards fade out at the top and bottom instead of being cut off. */
+.orbit-stage canvas { mask-image: linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent) }
 /* The plain list: the site's sticker cards, each with an offset shadow in its stop's colour. */
 .orbit-card { box-shadow: 8px 8px 0 0 var(--tone), 8px 8px 0 1.5px var(--color-ink) }
 
