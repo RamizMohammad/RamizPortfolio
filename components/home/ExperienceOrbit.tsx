@@ -1,0 +1,250 @@
+"use client";
+
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { findEgg } from "@/components/eggs";
+import { lensTags } from "@/content/lens";
+import type { TimelineEntry } from "@/content/timeline";
+import type { Orbit, OrbitCard } from "./orbit/scene";
+
+export type Stop = { t: TimelineEntry; n: string; of: string; current: boolean; badge: string | null; tone: string };
+
+type Mode = "list" | "orbit";
+
+/** Reads a font stack from the page, so the card textures use the site's own faces. */
+function fontStack(name: string, fallback: string) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+}
+
+let gl: boolean | null = null;
+function webgl() {
+  if (gl === null) {
+    try {
+      const c = document.createElement("canvas");
+      gl = !!(c.getContext("webgl2") || c.getContext("webgl"));
+    } catch {
+      gl = false;
+    }
+  }
+  return gl;
+}
+
+const WIDE = "(min-width: 1024px) and (prefers-reduced-motion: no-preference)";
+const subscribe = (cb: () => void) => {
+  const mq = window.matchMedia(WIDE);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+};
+/** Wide screen, motion allowed, WebGL available. Decided at hydration, before the visitor gets here. */
+const wantsOrbit = () => window.matchMedia(WIDE).matches && webgl();
+
+/**
+ * The Experience orbit. On wide screens with motion allowed and WebGL available, the section pins
+ * and scrolling turns a three.js ring of glass cards (orbit/scene.ts) from the first stop to today;
+ * the list on the left shows where you are and jumps to a stop. three.js is only fetched once the
+ * section is near. Everywhere else, and for screen readers always, the same stops are a plain list.
+ */
+export default function ExperienceOrbit({ stops }: { stops: Stop[] }) {
+  const root = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const orbit = useRef<Orbit | null>(null);
+  const wide = useSyncExternalStore(subscribe, wantsOrbit, () => false);
+  const [failed, setFailed] = useState(false);
+  const mode: Mode = wide && !failed ? "orbit" : "list";
+  const [active, setActive] = useState(0);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    if (mode !== "orbit") return;
+    const r = root.current;
+    const st = stage.current;
+    const cv = canvas.current;
+    if (!r || !st || !cv) return;
+    let disposed = false;
+    let o: Orbit | null = null;
+    let visible = false;
+    let raf = 0;
+
+    const progress = () => {
+      const span = r.offsetHeight - st.offsetHeight;
+      const top = r.getBoundingClientRect().top - parseFloat(getComputedStyle(st).top || "0");
+      const k = span > 0 ? Math.min(1, Math.max(0, -top / span)) : 0;
+      return k * (stops.length - 1);
+    };
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => o?.setProgress(progress()));
+    };
+    const size = () => {
+      const w = st.clientWidth;
+      const h = st.clientHeight;
+      o?.resize(w, h, w >= 1280 ? w * 0.09 : w * 0.06);
+    };
+    const run = () => o?.setRunning(visible && !document.hidden);
+
+    // Load three.js and build the scene once the section is within a screen of the viewport.
+    const near = new IntersectionObserver(
+      async ([e]) => {
+        if (!e.isIntersecting || o || disposed) return;
+        near.disconnect();
+        await document.fonts.ready;
+        const { createOrbit } = await import("./orbit/scene");
+        if (disposed) return;
+        const fonts = { display: fontStack("--font-display", "Impact, sans-serif"), sans: fontStack("--font-sans", "system-ui, sans-serif"), mono: fontStack("--font-mono", "monospace") };
+        const cards: OrbitCard[] = stops.map((s) => ({
+          n: s.n,
+          of: s.of,
+          kind: s.current ? "Now" : s.t.kind,
+          title: s.t.title,
+          org: s.t.org,
+          period: s.t.period,
+          points: s.t.points,
+          tags: s.t.tags ?? [],
+          badge: s.badge,
+          tone: s.tone,
+        }));
+        try {
+          o = createOrbit(cv, cards, fonts, setActive);
+        } catch {
+          setFailed(true);
+          return;
+        }
+        orbit.current = o;
+        size();
+        o.setProgress(progress());
+        run();
+        setReady(true);
+      },
+      { rootMargin: "100% 0px" },
+    );
+    near.observe(r);
+    // Only draw while the stage is on screen.
+    const seen = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      run();
+    });
+    seen.observe(st);
+    const ro = new ResizeObserver(size);
+    ro.observe(st);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    document.addEventListener("visibilitychange", run);
+    return () => {
+      disposed = true;
+      near.disconnect();
+      seen.disconnect();
+      ro.disconnect();
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("visibilitychange", run);
+      o?.dispose();
+      orbit.current = null;
+    };
+  }, [mode, stops]);
+
+  /** Scroll so the ring turns to stop i. */
+  const jump = (i: number) => {
+    const r = root.current;
+    const st = stage.current;
+    if (!r || !st) return;
+    const span = r.offsetHeight - st.offsetHeight;
+    const top = r.getBoundingClientRect().top + window.scrollY - parseFloat(getComputedStyle(st).top || "0");
+    window.scrollTo({ top: top + (span * i) / Math.max(1, stops.length - 1) + 2, behavior: "smooth" });
+  };
+
+  const onClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const o = orbit.current;
+    if (!o) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const hit = o.pick(e.clientX - r.left, e.clientY - r.top);
+    if (hit === "core") {
+      stage.current?.classList.remove("orbit-pulse");
+      void stage.current?.offsetWidth;
+      stage.current?.classList.add("orbit-pulse");
+      findEgg("honk");
+    } else if (typeof hit === "number" && hit !== active) jump(hit);
+  };
+
+  const now = stops[active];
+
+  return (
+    <div ref={root} data-mode={mode} className="orbit relative" style={{ ["--n" as string]: stops.length }}>
+      {mode === "orbit" && (
+        <div ref={stage} className="orbit-stage relative overflow-hidden rounded-[32px] border-[1.5px] border-ink">
+          <canvas ref={canvas} onClick={onClick} className={`absolute inset-0 h-full w-full transition-opacity duration-1000 ${ready ? "opacity-100" : "opacity-0"}`} aria-hidden="true" />
+          {!ready && <p className="t-label absolute inset-0 grid place-items-center text-[#f2eefb]/60">Warming up the orbit…</p>}
+
+          {/* Where you are, and a way to jump to any stop. */}
+          <nav aria-label="Experience stops" className="absolute bottom-8 left-8 z-[1] grid w-[min(360px,30vw)] gap-3 font-mono text-[#f2eefb]">
+            <p className="t-micro opacity-60">Where have I been?</p>
+            <ol className="grid gap-1">
+              {stops.map((s, i) => (
+                <li key={s.n}>
+                  <button
+                    type="button"
+                    onClick={() => jump(i)}
+                    aria-current={i === active ? "step" : undefined}
+                    className={`group flex w-full items-baseline gap-2 text-left text-[12.5px] uppercase tracking-[0.08em] transition-colors duration-300 ${i === active ? "text-[var(--tone)]" : "text-[#f2eefb]/55 hover:text-[#f2eefb]"}`}
+                    style={{ ["--tone" as string]: s.tone }}
+                  >
+                    <span aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-0.5">{i === active ? "→" : "–"}</span>
+                    <span className="truncate">
+                      {Math.floor(s.t.span?.[0] ?? 0)} · {s.t.org}
+                      {s.current ? " · now" : s.t.org !== s.t.kind ? ` · ${s.t.kind}` : ""}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <p className="t-micro opacity-45">Scroll to turn · click the core</p>
+          </nav>
+          <p className="t-micro absolute right-8 top-7 z-[1] rounded-full border border-white/20 px-3 py-1.5 font-mono text-[#f2eefb]/80" aria-hidden="true">
+            {now.n} / {now.of} · {Math.floor(now.t.span?.[0] ?? 0)}
+          </p>
+          <p className="sr-only" aria-live="polite">
+            {now.t.title} at {now.t.org}, {now.t.period}
+          </p>
+        </div>
+      )}
+
+      {/* The stops as plain cards: the layout on phones and with reduced motion, and what screen readers get. */}
+      <ol className={mode === "orbit" ? "sr-only" : "orbit-list grid gap-5"}>
+        {stops.map((s) => (
+          <li key={s.n}>
+            <article className="orbit-card relative grid gap-4 overflow-hidden rounded-[24px] border-[1.5px] border-ink p-6 text-[#f2eefb] md:p-7" style={{ ["--tone" as string]: s.tone }} data-reveal>
+              <div className="t-micro flex items-center justify-between gap-3 font-mono tracking-[0.14em]">
+                <span className="text-[var(--tone)]">→ {s.current ? "Now" : s.t.kind}</span>
+                <span className="opacity-60">
+                  {s.n} / {s.of}
+                </span>
+              </div>
+              {s.badge && <span className="t-micro w-fit rounded-full bg-[var(--tone)] px-3 py-1 font-mono text-[#121016]">{s.badge}</span>}
+              <div className="grid gap-1.5">
+                <h3 className="font-display text-[clamp(30px,7vw,44px)] uppercase leading-[0.95]">{s.t.title}</h3>
+                <p className="t-label font-mono normal-case tracking-[0.06em]">
+                  <span className="font-semibold">{s.t.org}</span> <span className="opacity-60">· {s.t.period}</span>
+                </p>
+              </div>
+              <ul className="grid gap-1.5 text-[15.5px] leading-snug opacity-90">
+                {s.t.points.map((p) => (
+                  <li key={p} className="grid grid-cols-[20px_1fr]" data-lens-tags={lensTags(p)}>
+                    <span aria-hidden="true" className="text-[var(--tone)]">→</span>
+                    {p}
+                  </li>
+                ))}
+              </ul>
+              {s.t.tags && (
+                <ul className="flex flex-wrap gap-1.5" aria-label="Technologies">
+                  {s.t.tags.map((tag) => (
+                    <li key={tag} className="t-micro rounded-full border border-white/30 px-2.5 py-1 font-mono">
+                      {tag}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </article>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
