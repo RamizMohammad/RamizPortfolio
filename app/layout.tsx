@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(profile.siteUrl),
   title: { default: title, template: `%s — ${profile.name}` },
   description,
-  alternates: { canonical: "/" },
+  alternates: { canonical: "/", types: { "text/markdown": "/index.md" } },
   openGraph: { type: "profile", siteName: profile.name, title, description, url: "/", locale: "en_IN" },
   twitter: { card: "summary_large_image", creator: "@Mohammad__Ramiz" },
 };

@@ -6,8 +6,8 @@ const SITE = profile.siteUrl;
 const PERSON = `${SITE}/#person`;
 const WEBSITE = `${SITE}/#website`;
 
-/** Absolute URL of a path on this site. */
-export const abs = (path: string) => (path.startsWith("http") ? path : `${SITE}${path === "/" ? "" : path}`);
+/** Absolute URL of a path on this site. Full addresses (https:, vscode:, mailto:) are left alone. */
+export const abs = (path: string) => (/^[a-z][a-z\d+.-]*:/i.test(path) ? path : `${SITE}${path === "/" ? "" : path}`);
 
 /**
  * Title, description, canonical and share tags for one page. A page that sets only `title` inherits the
@@ -25,7 +25,7 @@ export function pageMeta({ title, description, path, type = "website", published
   return {
     title,
     description,
-    alternates: { canonical: path },
+    alternates: { canonical: path, types: { "text/markdown": path === "/" ? "/index.md" : `${path}.md` } },
     openGraph: type === "article" ? { ...share, type, publishedTime: published, modifiedTime: modified, authors: [SITE] } : { ...share, type },
     twitter: { card: "summary_large_image", creator: "@Mohammad__Ramiz", title, description },
   };

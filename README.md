@@ -46,6 +46,7 @@ Add an entry to `content/systems.ts`. Public entries get a case study at `/work/
 - Every page sets its metadata with `pageMeta()`. Without it a page inherits the home page's share title and link.
 - Every Shipyard app gets a page at `/shipyard/<slug>` automatically. Add an entry in `content/seo.ts` to write its search title and text; without one it uses the tagline.
 - Add a guide by adding a row to `content/guides.ts`, its text in `components/guides/`, and a line in `BODY` in `app/guides/[slug]/page.tsx`. Run the code in it first.
+- AI agents get a Markdown version of every page: `/<page>.md`, or the page itself requested with `Accept: text/markdown`. `lib/markdown.ts` writes it from the page's own component, so there is nothing to keep in sync. Add a new page to `PAGES` in `lib/agent-pages.tsx` and to `next.config.ts`. `/llms.txt` lists them all.
 - The sitemap, share images and structured data follow from those files. Never add ratings or reviews that don't exist.
 
 ## Deploying (Vercel)
