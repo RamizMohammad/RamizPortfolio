@@ -129,7 +129,7 @@ tracemalloc.py:558 +0.0 MB in 126 blocks`}
 
       <H2 id="one-line">Do it in one line</H2>
       <P>
-        I got tired of adding and removing that debug code, so I wrote <Link href="/shipyard/leakyspanner" className="link">LeakySpanner</Link>. It watches memory in the background, records what each endpoint adds, and prints a summary when the app stops.
+        <Link href="/shipyard/leakyspanner" className="link">LeakySpanner</Link>, a library I wrote, does the same job without the debug code. It watches memory in the background, records what each endpoint adds, and prints a summary when the app stops.
       </P>
       <Code label="Terminal" code="pip install leakyspanner" />
       <Code

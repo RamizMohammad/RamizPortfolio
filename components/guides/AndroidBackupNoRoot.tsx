@@ -18,7 +18,7 @@ export default function AndroidBackupNoRoot() {
         You can copy your files, your apps, their permissions and your settings from a normal Android phone to a PC over USB, without root. You can&rsquo;t copy what&rsquo;s inside most apps: logins, chats and app databases. For those you need Google&rsquo;s cloud backup and each app&rsquo;s own export.
       </P>
       <P>
-        Many guides still tell you to run <C>adb backup</C> and don&rsquo;t mention that it no longer saves app data on recent phones. People find out after the reset. I learned where the line is while building <Link href="/shipyard/snapy" className="link">Snapy</Link>, a tool that does this backup.
+        Many older guides tell you to run <C>adb backup</C> and don&rsquo;t mention that it no longer saves app data on recent phones. This guide shows where the line is today, what to do by hand, and how <Link href="/shipyard/snapy" className="link">Snapy</Link>, my free tool for this, does it in one go.
       </P>
 
       <H2 id="what-you-can-copy">What you can copy</H2>

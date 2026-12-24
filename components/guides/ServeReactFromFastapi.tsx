@@ -62,7 +62,7 @@ export default function ServeReactFromFastapi() {
         Build the React app, then let FastAPI serve the files. From FastAPI 0.138 that is one line: <C>app.frontend(&quot;/&quot;, directory=&quot;dist&quot;, fallback=&quot;index.html&quot;)</C>. On an older version you need a static mount and a catch-all route, shown below.
       </P>
       <P>
-        You end up with one server, one address and no CORS setup. I tested both versions with the same requests on FastAPI 0.168.
+        You end up with one server, one address and no CORS setup. Both versions below were tested with the same requests on FastAPI 0.168.
       </P>
 
       <H2 id="build">Build the React app</H2>
@@ -127,7 +127,7 @@ npm run dev`} />
 
       <H2 id="one-command">Both servers, one command</H2>
       <P>
-        I kept forgetting one of the two terminals, so I wrote <Link href="/shipyard/fastreact" className="link">FastReact</Link>. It creates the React app with the proxy already set, and starts both servers together:
+        <Link href="/shipyard/fastreact" className="link">FastReact</Link>, a library I wrote, replaces those two terminals with one. It creates the React app with the proxy already set, and starts both servers together:
       </P>
       <Code label="Terminal" code={`pip install fastreact
 fastreact create frontend
