@@ -157,6 +157,9 @@ html[data-paused] .bob, html[data-paused] .marquee { animation-play-state: pause
 
 html.js [data-reveal] { opacity: 0; transform: translateY(14px); transition: opacity 400ms ease-out, transform 400ms ease-out; transition-delay: var(--rd, 0ms) }
 html.js [data-reveal].in { opacity: 1; transform: none }
+/* Shown while the visitor is flicking through the page (see RevealObserver): every entrance is already
+   over. A delay in the past ends the one-off animations and leaves the endless ones running. */
+html.js .now, html.js .now * { transition-duration: 0s !important; transition-delay: 0s !important; animation-delay: -5s !important }
 
 .caret { display: inline-block; width: 0.6em; height: 1.1em; vertical-align: -0.2em; background: currentColor; animation: blink 1s steps(1) infinite }
 @keyframes blink { 50% { opacity: 0 } }
@@ -684,9 +687,20 @@ html[data-paused] .ship-icon { animation-play-state: paused }
 /* ---------------------------------------------------------------- performance
    Home sections far from the screen skip style, layout and paint, and their animations stop
    ticking, until they come near again. The hero is always on screen at load, and Moments pins
-   with its own scroll maths, so both are left alone. The intrinsic size is a placeholder until a
-   section has been rendered once; after that the browser remembers its real height. */
-main > section:not(#hero, #moments) { content-visibility: auto; contain-intrinsic-size: auto 1100px }
+   with its own scroll maths, so both are left alone. --tall is roughly how tall each section's content
+   is on a phone, a tablet and a desktop, without its padding. It holds the section's place for the
+   first moments; SectionSizes then has the browser learn the real heights. */
+main > section:not(#hero, #moments) { content-visibility: auto; contain-intrinsic-size: auto var(--tall, 1000px) }
+#about { --tall: 4690px } #experience { --tall: 3690px } #work { --tall: 3115px } #architecture { --tall: 1450px } #stack { --tall: 2515px } #activity { --tall: 635px }
+#running { --tall: 1095px } #awards { --tall: 2075px } #patents { --tall: 835px } #papers { --tall: 2815px } #companies { --tall: 1120px } #contact { --tall: 625px }
+@media (min-width: 768px) {
+  #about { --tall: 3395px } #experience { --tall: 2860px } #work { --tall: 2875px } #architecture { --tall: 1165px } #stack { --tall: 1885px } #activity { --tall: 600px }
+  #running { --tall: 1030px } #awards { --tall: 1370px } #patents { --tall: 530px } #papers { --tall: 1420px } #companies { --tall: 1010px } #contact { --tall: 555px }
+}
+@media (min-width: 1024px) {
+  #about { --tall: 2250px } #experience { --tall: 4370px } #work { --tall: 1650px } #architecture { --tall: 875px } #stack { --tall: 1260px } #activity { --tall: 610px }
+  #running { --tall: 610px } #awards { --tall: 970px } #patents { --tall: 470px } #papers { --tall: 1375px } #companies { --tall: 635px } #contact { --tall: 540px }
+}
 
 /* Hero ribbon entrance: a soft edge travels from the left of the screen to the right and the
    ribbon is drawn in behind it, fading up as it goes. The edge's position is the animated value

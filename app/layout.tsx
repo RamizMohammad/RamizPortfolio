@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Anton, Inter, JetBrains_Mono } from "next/font/google";
 import LazyExtras from "@/components/LazyExtras";
 import RevealObserver from "@/components/RevealObserver";
+import SectionSizes from "@/components/SectionSizes";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { asciiScript } from "@/components/ascii/events";
@@ -54,6 +55,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <SiteFooter />
         <RevealObserver />
+        <SectionSizes />
         {/* The command menu, assistant, cursor, text mode and easter eggs load once the page is idle. */}
         <LazyExtras />
       </body>
