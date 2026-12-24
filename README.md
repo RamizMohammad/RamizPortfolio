@@ -24,6 +24,7 @@ npm run dev
 | `content/seo.ts` | The title, description and page copy search engines see for each app and case study. |
 | `content/dockup-docs.ts` | Dockup's documentation, shown at `/shipyard/dockup/docs`. Update `RELEASE` and `MODIFIED` with each release. |
 | `content/guides.ts` | The how-to guides at `/guides`; each one's text is in `components/guides/`. |
+| `lib/firebase.ts`, `components/Analytics.tsx` | Firebase Analytics: runs on the live domain only, after the page is idle. |
 | `lib/seo.tsx`, `lib/og.tsx` | Page metadata, structured data and the share images. |
 | `components/home/` | The home page sections, in page order in `app/page.tsx`. |
 | `components/` | Shared pieces: header, command palette (⌘K), terminal, architecture diagram, footer. |
