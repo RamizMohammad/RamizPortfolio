@@ -122,7 +122,7 @@ function index() {
       doc(t.kind === "Education" ? "Education" : "Experience", `${t.title}, ${t.org}`, join(t.period, t.kind, t.points, t.tags?.join(", ")), "/#experience"),
     ),
     ...LAYERS.map((l) => doc("Tools", `${l.label} tools`, stack[l.id].join(", "), "/#stack", false, stack[l.id])),
-    ...storeApps.map((a) => doc("App", a.name, join(a.tagline, a.about, a.category, a.features), `/shipyard?app=${a.slug}`)),
+    ...storeApps.map((a) => doc("App", a.name, join(a.tagline, a.about, a.category, a.features), `/shipyard/${a.slug}`)),
     ...achievements.map((a) => doc(a.kind === "Patent" ? "Patent" : "Award", a.title, join(a.kind, a.org, a.year, a.status, a.detail), "/achievements")),
     ...publications.map((p) => doc(p.kind === "Patent" ? "Patent" : "Paper", p.title, join(p.kind, p.venue, p.date, p.abstract, p.tags?.join(", ")), p.href ?? "/#papers", !!p.href)),
     ...companies.map((c) => doc("Company", c.name, join(c.tagline, c.about, c.role, c.since && `Since ${c.since}`), c.url, true)),
@@ -406,7 +406,7 @@ export function ask(question: string): Answer | null {
 
   // A direct answer stands on its own; search results under it would only be noise.
   const hits = installing
-    ? storeApps.slice(0, 8).map((a) => ({ kind: "App" as const, title: a.name, snippet: a.tagline, href: `/shipyard?app=${a.slug}` }))
+    ? storeApps.slice(0, 8).map((a) => ({ kind: "App" as const, title: a.name, snippet: a.tagline, href: `/shipyard/${a.slug}` }))
     : lines.length
       ? []
       : search(question);

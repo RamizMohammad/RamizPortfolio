@@ -599,7 +599,7 @@
     {
       "slug": "snapy",
       "name": "Snapy",
-      "summary": "A one-click tool that captures an Android phone's full state to a PC and restores it after a wipe or OS reinstall, with no root access.",
+      "summary": "A tool that saves an Android phone's apps, permissions, settings and files to a PC and restores them after a reset, with no root access.",
       "domains": [
         "tools",
         "apps"
@@ -1612,8 +1612,8 @@
       "kind": "app",
       "category": "Utilities",
       "publisher": "Loopax Technologies",
-      "tagline": "Back up a whole Android phone to your PC, and put it back after a wipe.",
-      "about": "Snapy captures an Android phone's full state to your PC and restores it after a wipe or an OS reinstall. It works entirely over ADB, so it needs no root and no cloud account, and comes as a desktop app with a scriptable CLI.",
+      "tagline": "Back up an Android phone to your PC without root, and put it back after a reset.",
+      "about": "Snapy saves what Android lets a computer read over ADB: your apps, their permissions, settings, SMS and all your files. After a reset it puts them back. It needs no root, and it lists the apps whose data you must export yourself, because Android keeps that private.",
       "version": "1.0.0",
       "released": "21 Sep 2026",
       "size": "39.2 MB",
@@ -1631,9 +1631,9 @@
         }
       ],
       "features": [
-        "Full phone snapshot and restore over ADB",
+        "Apps, permissions, settings, SMS and files, saved and restored over ADB",
         "Works on stock, unrooted phones",
-        "PySide6 desktop app plus a Python CLI"
+        "A Windows app and a scriptable command line"
       ],
       "system": "snapy",
       "platforms": [
@@ -1916,7 +1916,7 @@
       "kind": "pip",
       "category": "Python library · FastAPI",
       "tagline": "Find memory leaks in a FastAPI app without touching it.",
-      "about": "LeakySpanner attaches to a FastAPI app in one line and watches as a pure spectator: it samples memory on a background thread, tracks the memory each endpoint adds and uses tracemalloc to find the top allocation sites, without blocking a request or adding latency.",
+      "about": "LeakySpanner attaches to a FastAPI app in one line. It samples memory in the background, tracks how much each endpoint adds, and uses tracemalloc to find the lines that allocated it. The basic level costs almost nothing; mid and deep trace every allocation and slow requests down, so keep those for your machine or staging.",
       "version": "0.1.2",
       "requires": "Python 3.8+ · FastAPI",
       "tone": "mint",
@@ -1938,8 +1938,8 @@
       ],
       "features": [
         "One-line setup: leakyspanner(app)",
-        "Per-endpoint memory deltas and allocation traces",
-        "Never blocks a request; if it crashes, your app keeps running"
+        "Memory added per endpoint, and the lines that allocated it",
+        "If LeakySpanner itself fails, your app keeps running"
       ],
       "released": "20 Apr 2026"
     },
