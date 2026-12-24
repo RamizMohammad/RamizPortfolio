@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { MODIFIED } from "@/content/dockup-docs";
 import { guides } from "@/content/guides";
 import { profile } from "@/content/profile";
 import { storeApps } from "@/content/store";
@@ -12,6 +13,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: profile.siteUrl },
     { url: url("/shipyard") },
     ...storeApps.map((a) => ({ url: url(`/shipyard/${a.slug}`), lastModified: releaseDate(a.released) })),
+    { url: url("/shipyard/dockup/docs"), lastModified: new Date(MODIFIED) },
     { url: url("/guides") },
     ...guides.map((g) => ({ url: url(`/guides/${g.slug}`), lastModified: new Date(g.modified) })),
     ...publicSystems.map((s) => ({ url: url(`/work/${s.slug}`) })),

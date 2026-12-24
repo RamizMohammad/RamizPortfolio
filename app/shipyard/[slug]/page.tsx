@@ -72,6 +72,11 @@ export default async function AppPage({ params }: Props) {
                   {GET[a.kind]}
                   {a.kind === "app" && a.size ? ` · ${a.size}` : ""}
                 </a>
+                {seo?.docs && (
+                  <Link href={seo.docs} className="btn-ghost">
+                    Documentation
+                  </Link>
+                )}
                 {caseStudy && (
                   <Link href={`/work/${caseStudy.slug}`} className="btn-ghost">
                     How I built it

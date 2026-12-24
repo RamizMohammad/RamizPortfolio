@@ -2015,17 +2015,24 @@
       "kind": "docker",
       "category": "CI/CD · Docker Compose",
       "tagline": "Push-to-deploy for Docker Compose, on your own servers.",
-      "about": "Dockup is a self-hosted CI/CD tool for Docker Compose stacks. It deploys from a git repository or a folder on the server, with live logs, rollbacks, webhooks and schedules in a web UI. One image runs as the hub or as an agent on your other servers, and agents connect out to the hub, so they need no open inbound ports.",
-      "version": "0.3.0",
-      "size": "59.9 MB",
+      "about": "Push to GitHub, and Dockup builds your Docker Compose stack, runs it, checks that it is healthy and keeps every earlier version one click away. One image runs as the hub or as an agent on your other servers. Agents connect out to the hub, so those servers need no open ports.",
+      "version": "5.3",
+      "released": "19 Dec 2026",
+      "size": "~65 MB",
       "requires": "A Linux server with Docker and Docker Compose",
       "tone": "mint",
+      "logo": {
+        "src": "/images/logos/dockup.webp",
+        "width": 256,
+        "height": 256,
+        "alt": "Dockup logo"
+      },
       "download": {
         "label": "View on Docker Hub",
         "file": "ramizmohammad/dockup",
         "href": "https://hub.docker.com/r/ramizmohammad/dockup"
       },
-      "install": "docker pull ramizmohammad/dockup:0.3.0",
+      "install": "docker pull ramizmohammad/dockup:latest",
       "steps": [
         "Run the hub with port 8100 published, and mount the Docker socket, /var/lib/dockup and /opt/stacks at the same paths inside and outside the container.",
         "Run docker logs dockup to get the one-time setup code.",
@@ -2033,7 +2040,18 @@
         "To add another server, create a token under Servers → Add server, then run the same image there with the agent argument, the hub URL and that token.",
         "Put TLS in front of the hub and back up /var/lib/dockup, including its secret key: admin access controls Docker on every connected host."
       ],
+      "downloads": [
+        {
+          "label": "GitHub Container Registry",
+          "file": "ghcr.io/ramizmohammad/dockup",
+          "href": "https://github.com/RamizMohammad/Dockup/pkgs/container/dockup"
+        }
+      ],
       "links": [
+        {
+          "label": "Documentation",
+          "href": "https://www.mohammadramiz.in/shipyard/dockup/docs"
+        },
         {
           "label": "Docker Hub",
           "href": "https://hub.docker.com/r/ramizmohammad/dockup"
@@ -2048,17 +2066,11 @@
         }
       ],
       "features": [
-        "Deploys from a git repository or a folder on the server",
-        "Live logs, rollbacks, webhooks and schedules in a web UI",
-        "One image runs as the hub or as an agent",
-        "Agents connect outbound, so they need no open inbound ports"
-      ],
-      "downloads": [
-        {
-          "label": "GitHub Container Registry",
-          "file": "ghcr.io/ramizmohammad/dockup",
-          "href": "https://github.com/RamizMohammad/Dockup/pkgs/container/dockup"
-        }
+        "Deploys from a Git repository or a folder, on push, on a schedule or by hand",
+        "Live logs by stage, health checks and one-click rollback",
+        "Alerts to Telegram, Discord, Slack, email or any JSON webhook",
+        "Roles, single sign-on and an audit log",
+        "About 11 MB of memory for the hub when idle"
       ]
     },
     {

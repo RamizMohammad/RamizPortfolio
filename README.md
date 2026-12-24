@@ -22,6 +22,7 @@ npm run dev
 | `db/` | The Postgres schema and seed for all site content, and how to update it (see `db/README.md`). |
 | `content/` | Typed access to the content; `data.json` is the snapshot pulled from the database before each build. |
 | `content/seo.ts` | The title, description and page copy search engines see for each app and case study. |
+| `content/dockup-docs.ts` | Dockup's documentation, shown at `/shipyard/dockup/docs`. Update `RELEASE` and `MODIFIED` with each release. |
 | `content/guides.ts` | The how-to guides at `/guides`; each one's text is in `components/guides/`. |
 | `lib/seo.tsx`, `lib/og.tsx` | Page metadata, structured data and the share images. |
 | `components/home/` | The home page sections, in page order in `app/page.tsx`. |

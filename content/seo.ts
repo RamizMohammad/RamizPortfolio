@@ -19,6 +19,8 @@ export type AppSeo = {
   features?: string[];
   /** What it can't do, or when something else is the better pick. */
   limits: string[];
+  /** Path of its documentation on this site. */
+  docs?: string;
   /** Slug of a guide that goes with it. */
   guide?: string;
   related?: string[];
@@ -184,8 +186,10 @@ export const appSeo: Record<string, AppSeo> = {
     ],
     limits: [
       "If you want one-click databases and an app catalogue, Coolify and Dokploy cover more ground. Dockup only deploys Compose stacks.",
-      "It's an early version. An admin account controls Docker on every connected server, so put HTTPS in front of the hub and back up its data folder.",
+      "A project deploys to one server. The load balancer is a preview, and runs its copies on that server only.",
+      "An admin account controls Docker on every connected server, so put HTTPS in front of the hub and back up its data folder.",
     ],
+    docs: "/shipyard/dockup/docs",
     related: ["bakup-server"],
   },
 };
