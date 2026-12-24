@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { hurrying } from "./RevealObserver";
+import { scrollRate } from "./scrollPace";
 
 /**
  * A number that counts up from `from` the first time it scrolls into view. The final value is
  * what renders on the server, so it is always correct without JavaScript or with reduced motion.
- * Someone flicking past sees the final number, not a zero.
+ * It counts faster the faster the visitor is scrolling.
  */
 export default function CountUp({ value, from = 0, ms = 1200 }: { value: number; from?: number; ms?: number }) {
   const [n, setN] = useState(value);
@@ -18,10 +18,10 @@ export default function CountUp({ value, from = 0, ms = 1200 }: { value: number;
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       io.disconnect();
-      if (hurrying()) return setN(value);
-      const start = performance.now() + 250;
+      const rate = scrollRate();
+      const start = performance.now() + 250 / rate;
       const step = (now: number) => {
-        const t = Math.min(1, Math.max(0, (now - start) / ms));
+        const t = Math.min(1, Math.max(0, ((now - start) * rate) / ms));
         const eased = 1 - Math.pow(1 - t, 4);
         setN(Math.round(from + (value - from) * eased));
         if (t < 1) raf = requestAnimationFrame(step);

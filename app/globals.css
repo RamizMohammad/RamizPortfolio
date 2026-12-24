@@ -157,9 +157,6 @@ html[data-paused] .bob, html[data-paused] .marquee { animation-play-state: pause
 
 html.js [data-reveal] { opacity: 0; transform: translateY(14px); transition: opacity 400ms ease-out, transform 400ms ease-out; transition-delay: var(--rd, 0ms) }
 html.js [data-reveal].in { opacity: 1; transform: none }
-/* Shown while the visitor is flicking through the page (see RevealObserver): every entrance is already
-   over. A delay in the past ends the one-off animations and leaves the endless ones running. */
-html.js .now, html.js .now * { transition-duration: 0s !important; transition-delay: 0s !important; animation-delay: -5s !important }
 
 .caret { display: inline-block; width: 0.6em; height: 1.1em; vertical-align: -0.2em; background: currentColor; animation: blink 1s steps(1) infinite }
 @keyframes blink { 50% { opacity: 0 } }
