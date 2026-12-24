@@ -1,4 +1,6 @@
 import Link from "next/link";
+import NextStop, { TALK } from "@/components/NextStop";
+import Trail from "@/components/Trail";
 import { guides, type Guide } from "@/content/guides";
 import { abs, breadcrumbLd, JsonLd, pageMeta } from "@/lib/seo";
 
@@ -21,7 +23,7 @@ export default function GuidesPage() {
       />
       <header className="grid gap-6 pb-14 pt-20 lg:grid-cols-[1fr_auto] lg:items-end">
         <div className="grid gap-5">
-          <p className="t-label muted">~/guides</p>
+          <Trail steps={[{ label: "guides" }]} />
           <h1 className="t-display">Guides</h1>
         </div>
         <p className="voice-sm max-w-[42ch]">How to solve the problems my tools are built for, with or without the tool.</p>
@@ -39,6 +41,14 @@ export default function GuidesPage() {
           </li>
         ))}
       </ul>
+      <NextStop
+        tone="violet"
+        stops={[
+          { href: "/shipyard", title: "Get the tools", hint: "Apps, extensions and libraries from the guides. All free, no sign-in." },
+          { href: "/#work", title: "See the work", hint: "Every project, opened in its editor." },
+          TALK,
+        ]}
+      />
     </main>
   );
 }

@@ -648,6 +648,27 @@ html.js .in .arch-edge { animation: arch-in 500ms ease-out both; animation-delay
 @keyframes arch-in { from { opacity: 0 } }
 @media (prefers-reduced-motion: reduce) { html.js .in :is(.arch-node, .arch-edge), .arch-say { animation: none } .arch-face { transition: none } }
 
+/* Finding your way: the section ticks on the home page's right edge, the place name in the small header,
+   and the Next stop cards that end every other page. */
+.section-rail { opacity: 0; visibility: hidden; transition: opacity 300ms ease, visibility 300ms }
+.section-rail[data-show] { opacity: 1; visibility: visible }
+.rail-tick { width: 8px; height: 3px; border-radius: 3px; background: var(--color-ink); opacity: 0.35; transition: width 300ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 200ms ease, background-color 200ms ease }
+.rail-link:hover .rail-tick, .rail-link:focus-visible .rail-tick { width: 14px; opacity: 1 }
+.rail-link[aria-current="true"] .rail-tick { width: 18px; opacity: 1; background: var(--color-pink-deep) }
+.rail-name { opacity: 0; transform: translateX(8px); transition: opacity 160ms ease, transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1) }
+.rail-link:hover .rail-name, .rail-link:focus-visible .rail-name { opacity: 1; transform: none }
+.place-name { animation: place-in 350ms cubic-bezier(0.16, 1, 0.3, 1) }
+@keyframes place-in { from { opacity: 0; transform: translateY(8px) } }
+.next-stop { box-shadow: 0 0 0 0 var(--color-ink); translate: 0 0 }
+html.js .next-stop[data-reveal] { transition: opacity 400ms ease-out var(--rd, 0ms), transform 600ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--rd, 0ms), translate 220ms ease, box-shadow 220ms ease }
+.next-stop:hover, .next-stop:focus-visible { translate: -4px -4px; box-shadow: 6px 6px 0 0 var(--color-ink) }
+/* The arrow drives out of its circle and comes back in from the left. */
+.next-stop:hover .next-arrow > span, .next-stop:focus-visible .next-arrow > span { animation: arrow-lap 450ms cubic-bezier(0.65, 0, 0.35, 1) }
+@keyframes arrow-lap { 49% { transform: translateX(220%) } 50% { transform: translateX(-220%) } }
+@media (prefers-reduced-motion: reduce) {
+  .next-stop:hover .next-arrow > span, .next-stop:focus-visible .next-arrow > span, .place-name { animation: none }
+}
+
 /* Live infra: running services pulse, and packets travel along the wires into nginx */
 .infra-led { animation: infra-led 2.4s ease-in-out infinite }
 @keyframes infra-led { 50% { opacity: 0.45 } }

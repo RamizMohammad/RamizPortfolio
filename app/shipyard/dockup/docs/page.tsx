@@ -1,5 +1,6 @@
+import NextStop, { TALK } from "@/components/NextStop";
+import Trail from "@/components/Trail";
 import Image from "next/image";
-import Link from "next/link";
 import ArchitectureDiagram from "@/components/ArchitectureDiagram";
 import Gallery from "@/components/docs/Gallery";
 import { A, C, Code, H2, List, Note, P, Table } from "@/components/guides/parts";
@@ -53,9 +54,7 @@ export default function DockupDocs() {
       />
       <article>
         <header className="grid gap-8 pb-14 pt-16">
-          <Link href="/shipyard/dockup" className="t-label muted link-quiet w-fit">
-            ~/shipyard/dockup
-          </Link>
+          <Trail steps={[{ label: "shipyard", href: "/shipyard" }, { label: "dockup", href: "/shipyard/dockup" }, { label: "docs" }]} />
           <div className="grid gap-10 rounded-[32px] border-[1.5px] border-ink bg-mint p-6 md:p-10 lg:p-14">
             <div className="grid gap-6 md:grid-cols-[auto_1fr] md:items-center md:gap-10">
               <Image src="/images/dockup/dockhand.svg" alt="Dockhand, the Dockup mascot" width={176} height={176} priority unoptimized className="h-28 w-28 rounded-full border-[1.5px] border-[#121016] md:h-44 md:w-44" />
@@ -305,15 +304,17 @@ export default function DockupDocs() {
               The architecture, authentication, GitHub App and API have their own pages in the <A href={`${REPO}/tree/main/docs`}>docs folder on GitHub</A>. Found a problem? <A href={`${REPO}/issues`}>Open an issue</A>.
             </P>
 
-            <Link href="/shipyard/dockup" className="group mt-10 grid gap-3 rounded-[24px] border-[1.5px] border-ink bg-mint p-6 md:p-8">
-              <span className="t-label">In the Shipyard</span>
-              <span className="t-h1 !text-[clamp(36px,4vw,56px)]">Dockup</span>
-              <span className="voice-sm">Free, open source and self-hosted.</span>
-              <span className="t-label group-hover:underline">See the app page →</span>
-            </Link>
           </div>
         </div>
       </article>
+      <NextStop
+        tone="mint"
+        stops={[
+          { href: "/shipyard/dockup", title: "Get Dockup", hint: "Free, open source and self-hosted." },
+          { href: "/#architecture", title: "Watch a deploy", hint: "Follow one push through the system, step by step." },
+          TALK,
+        ]}
+      />
     </main>
   );
 }

@@ -1,4 +1,6 @@
 import { pageMeta } from "@/lib/seo";
+import NextStop, { TALK } from "@/components/NextStop";
+import Trail from "@/components/Trail";
 import Image from "next/image";
 import { achievements, type Achievement } from "@/content/achievements";
 
@@ -19,7 +21,7 @@ export default function AchievementsPage() {
   return (
     <main id="main" className="edge pt-[var(--nav-h)]">
       <header className="grid gap-6 py-24">
-        <p className="t-label muted">~/recognition</p>
+        <Trail steps={[{ label: "achievements" }]} />
         <h1 className="t-display">Achievements</h1>
       </header>
       {GROUPS.map((g) => (
@@ -50,6 +52,14 @@ export default function AchievementsPage() {
           </ul>
         </section>
       ))}
+      <NextStop
+        tone="pink"
+        stops={[
+          { href: "/resume", title: "Read the résumé", hint: "Everything on one page, with a PDF to keep." },
+          { href: "/#papers", title: "Papers", hint: "The research I’ve published." },
+          TALK,
+        ]}
+      />
     </main>
   );
 }

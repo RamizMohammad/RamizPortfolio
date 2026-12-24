@@ -1,3 +1,5 @@
+import NextStop, { TALK } from "@/components/NextStop";
+import Trail from "@/components/Trail";
 import Store from "@/components/shipyard/Store";
 import { storeApps } from "@/content/store";
 import { abs, breadcrumbLd, JsonLd, pageMeta } from "@/lib/seo";
@@ -24,7 +26,7 @@ export default function ShipyardPage() {
       />
       <header className="grid gap-6 pb-14 pt-20 lg:grid-cols-[1fr_auto] lg:items-end">
         <div className="grid gap-5">
-          <p className="t-label muted">~/shipyard</p>
+          <Trail steps={[{ label: "shipyard" }]} />
           <h1 className="t-display">Shipyard</h1>
         </div>
         <div className="grid max-w-[40ch] gap-4">
@@ -40,6 +42,14 @@ export default function ShipyardPage() {
         </div>
       </header>
       <Store apps={storeApps} />
+      <NextStop
+        tone="lime"
+        stops={[
+          { href: "/guides", title: "Read a guide", hint: "Fix the problems these tools are built for, step by step." },
+          { href: "/#work", title: "How they’re built", hint: "Open the projects in their editor." },
+          TALK,
+        ]}
+      />
     </main>
   );
 }

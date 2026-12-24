@@ -1,3 +1,5 @@
+import NextStop, { TALK } from "@/components/NextStop";
+import Trail from "@/components/Trail";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -43,9 +45,7 @@ export default async function GuidePage({ params }: Props) {
       <JsonLd data={[articleLd({ ...g, path }), breadcrumbLd(["Guides", "/guides"], [g.title, path])]} />
       <article>
         <header className="grid gap-6 pb-12 pt-16">
-          <Link href="/guides" className="t-label muted link-quiet w-fit">
-            ~/guides
-          </Link>
+          <Trail steps={[{ label: "guides", href: "/guides" }, { label: g.slug }]} />
           <h1 className="t-h1 max-w-[20ch]">{g.title}</h1>
           <p className="t-label">
             By{" "}
@@ -85,14 +85,14 @@ export default async function GuidePage({ params }: Props) {
         </div>
       </article>
 
-      <nav aria-label="More guides" className="dash-t mt-20 grid gap-8 pt-12 md:grid-cols-2">
-        {others.map((o) => (
-          <Link key={o.slug} href={`/guides/${o.slug}`} className="group grid content-start gap-3">
-            <span className="t-label muted">Also in guides</span>
-            <span className="t-h2 group-hover:underline group-hover:decoration-dashed group-hover:decoration-1 group-hover:underline-offset-8">{o.title}</span>
-          </Link>
-        ))}
-      </nav>
+      <NextStop
+        tone="violet"
+        stops={[
+          { href: `/guides/${others[0].slug}`, title: others[0].title, hint: others[0].description, label: "Next guide" },
+          { href: `/guides/${others[1].slug}`, title: others[1].title, hint: "Also in guides." },
+          TALK,
+        ]}
+      />
     </main>
   );
 }

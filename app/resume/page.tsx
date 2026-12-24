@@ -1,3 +1,5 @@
+import NextStop, { TALK } from "@/components/NextStop";
+import Trail from "@/components/Trail";
 import LensPitch from "@/components/lens/LensPitch";
 import LensSwitch from "@/components/lens/LensSwitch";
 import PrintButton from "@/components/lens/PrintButton";
@@ -33,7 +35,7 @@ export default function ResumePage() {
     <main id="main" className="print-lens edge pt-[var(--nav-h)]">
       <header className="grid gap-8 py-24 lg:grid-cols-[1fr_auto] lg:items-end">
         <div className="grid gap-5">
-          <p className="t-label muted">~/resume</p>
+          <Trail steps={[{ label: "resume" }]} />
           <h1 className="t-display">{profile.name}</h1>
           <p className="t-label">
             <LensPitch fallback={profile.headline} /> — {profile.role}, {profile.company} — {profile.location}
@@ -150,6 +152,14 @@ export default function ResumePage() {
           ))}
         </ul>
       </Row>
+      <NextStop
+        tone="violet"
+        stops={[
+          { href: "/#work", title: "See the work", hint: "Open any project where it was built." },
+          { href: "/achievements", title: "Achievements", hint: "Awards, patents and hackathons, with certificates." },
+          TALK,
+        ]}
+      />
     </main>
   );
 }

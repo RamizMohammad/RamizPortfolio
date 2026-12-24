@@ -4,13 +4,24 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Dialog, NavigationMenu } from "radix-ui";
-import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type RefObject } from "react";
 import { profile } from "@/content/profile";
 import { activeGroup, GROUPS, openPalette, SECTIONS, type NavLink } from "./nav";
+import SectionRail from "./SectionRail";
 import LensMenu from "./lens/LensMenu";
 import LensSwitch from "./lens/LensSwitch";
 import ResumeButton from "./lens/ResumeButton";
 import ThemeToggle from "./ThemeToggle";
+
+/** What the small header calls each page. */
+const PLACES = [
+  ["/shipyard", "Shipyard"],
+  ["/guides", "Guides"],
+  ["/work", "Work"],
+  ["/infra", "Live infra"],
+  ["/achievements", "Achievements"],
+  ["/resume", "Résumé"],
+] as const;
 
 const RING = 2 * Math.PI * 21;
 
@@ -38,6 +49,8 @@ export default function SiteHeader() {
       raf = 0;
       const y = window.scrollY;
       setScrolled(y > 24);
+      // Back in the hero: no section is in view.
+      if (y < window.innerHeight * 0.4) setActive(null);
       // Hide after the hero when scrolling down by more than a nudge; any scroll up brings it back.
       if (Math.abs(y - last) > 6) {
         setHidden(y > last && y > window.innerHeight * 0.8);
@@ -94,7 +107,12 @@ export default function SiteHeader() {
   const strip = ["Open to engineering roles and freelance work", `${profile.role} at ${profile.company}`, "Python · FastAPI · LLM agents · Docker", "Automation · Backends · Infrastructure"];
   const compact = scrolled || !onHome;
 
+  // On phones and tablets the header says where you are; tapping it opens the menu.
+  const at = onHome ? SECTIONS.findIndex((s) => s.id === active) : -1;
+  const place = onHome ? SECTIONS[at]?.label : PLACES.find(([p]) => pathname.startsWith(p))?.[1];
+
   return (
+    <>
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-transform duration-500 ease-[cubic-bezier(0.65,0,0.35,1)] ${hidden && !open ? "-translate-y-[120%]" : ""}`}
       style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
@@ -117,7 +135,7 @@ export default function SiteHeader() {
       <div className={`edge transition-[padding] duration-500 ${compact ? "pt-3" : "pt-0"}`}>
         <div
           className={`nav-shell mx-auto flex items-center gap-2 transition-all duration-500 ease-[cubic-bezier(0.65,0,0.35,1)] ${
-            compact ? "h-14 max-w-[1180px] rounded-full border-[1.5px] border-ink bg-card/95 pl-1.5 pr-1.5 shadow-[0_12px_40px_-16px_rgb(0_0_0/0.35)]" : "h-[calc(var(--nav-h)-var(--strip-h))] max-w-[2000px] border-[1.5px] border-transparent"
+            compact ? "h-14 max-w-[1180px] rounded-full border-[1.5px] border-ink bg-card pl-1.5 pr-1.5 shadow-[0_12px_40px_-16px_rgb(0_0_0/0.35)]" : "h-[calc(var(--nav-h)-var(--strip-h))] max-w-[2000px] border-[1.5px] border-transparent"
           }`}
         >
           <Link href="/" className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full border-[2px] border-ink bg-sun" aria-label={`${profile.name}, home`}>
@@ -128,6 +146,13 @@ export default function SiteHeader() {
           </Link>
 
           <DesktopNav group={group} current={current} pathname={pathname} onHome={onHome} listRef={list} pill={pill} />
+
+          {place && (
+            <button type="button" onClick={() => setOpen(true)} aria-label={`You are at ${place}. Open the menu`} className="t-label flex min-w-0 items-center gap-2 px-2 py-3 xl:hidden">
+              {at >= 0 && <span className="muted shrink-0">{String(at + 1).padStart(2, "0")}/{SECTIONS.length}</span>}
+              <span key={place} className="place-name truncate">{place}</span>
+            </button>
+          )}
 
           <div className="ml-auto flex items-center gap-1.5 xl:ml-2">
             <button type="button" onClick={openPalette} className="btn-ghost btn-sm hidden md:inline-flex" aria-label="Open command menu" aria-keyshortcuts="Control+K Meta+K">
@@ -169,9 +194,9 @@ export default function SiteHeader() {
                                         <span className="t-micro muted">page ↗</span>
                                       </Link>
                                     ) : (
-                                      <a href={linkHref(l)} onClick={() => setOpen(false)} aria-current={here ? "true" : undefined} className={cls}>
+                                      <SectionLink href={linkHref(l)} onClick={() => setOpen(false)} aria-current={here ? "true" : undefined} className={cls}>
                                         {text}
-                                      </a>
+                                      </SectionLink>
                                     )}
                                   </li>
                                 );
@@ -179,10 +204,10 @@ export default function SiteHeader() {
                             </ul>
                           </div>
                         ) : (
-                          <a href={href(g.section!)} onClick={() => setOpen(false)} aria-current={current === g.section ? "true" : undefined} className="group flex items-baseline gap-4">
+                          <SectionLink href={href(g.section!)} onClick={() => setOpen(false)} aria-current={current === g.section ? "true" : undefined} className="group flex items-baseline gap-4">
                             <span className="t-label muted w-7">{String(gi + 1).padStart(2, "0")}</span>
                             <span className="t-h1 !text-[clamp(30px,7.5vw,52px)] transition-transform duration-300 group-hover:translate-x-2 group-aria-[current=true]:text-pink-deep">{g.label}</span>
-                          </a>
+                          </SectionLink>
                         )}
                       </section>
                     ))}
@@ -210,7 +235,14 @@ export default function SiteHeader() {
         </div>
       </div>
     </header>
+    {onHome && <SectionRail active={active} />}
+    </>
   );
+}
+
+/** A link to a home-page section: a plain anchor on the home page, a page change without a reload from elsewhere. */
+function SectionLink({ href, ...rest }: ComponentProps<"a"> & { href: string }) {
+  return href.startsWith("#") ? <a href={href} {...rest} /> : <Link href={href} {...rest} />;
 }
 
 /**
@@ -280,9 +312,9 @@ const DesktopNav = memo(function DesktopNav({
                               {body}
                             </Link>
                           ) : (
-                            <a href={linkHref(l)} className={cls}>
+                            <SectionLink href={linkHref(l)} className={cls}>
                               {body}
-                            </a>
+                            </SectionLink>
                           )}
                         </NavigationMenu.Link>
                       </li>
@@ -294,14 +326,14 @@ const DesktopNav = memo(function DesktopNav({
           ) : (
             <NavigationMenu.Item key={g.id} value={g.id} className="relative">
               <NavigationMenu.Link asChild>
-                <a
+                <SectionLink
                   href={href(g.section!)}
                   data-id={g.id}
                   aria-current={group === g.id ? "true" : undefined}
                   className="nav-link block rounded-full px-3.5 py-2.5 text-[12px] font-semibold uppercase tracking-[0.03em] transition-colors duration-300"
                 >
                   {g.label}
-                </a>
+                </SectionLink>
               </NavigationMenu.Link>
             </NavigationMenu.Item>
           ),
