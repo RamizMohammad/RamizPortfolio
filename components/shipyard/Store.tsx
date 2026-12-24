@@ -180,6 +180,9 @@ function Details({ a, onClose }: { a: StoreApp; onClose: () => void }) {
           <Dialog.Description className="voice-sm max-w-[48ch]">{a.tagline}</Dialog.Description>
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <GetButton a={a} />
+            <Link href={`/shipyard/${a.slug}`} className="btn-ghost">
+              Full page
+            </Link>
             {a.system && (
               <Link href={`/work/${a.system}`} className="btn-ghost">
                 Case study
@@ -281,6 +284,13 @@ function Details({ a, onClose }: { a: StoreApp; onClose: () => void }) {
   );
 }
 
+/** A real link to the app's page that opens the dialog on a plain click, so search engines and new tabs get the page. */
+const peek = (open: () => void) => (e: React.MouseEvent) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+  e.preventDefault();
+  open();
+};
+
 /** One listing: icon, name, publisher and kind, a two-line pitch, release chips, then Details and Get. */
 function Card({ a, i, os, tab, onOpen }: { a: StoreApp; i: number; os?: OS; tab?: Platform; onOpen: () => void }) {
   return (
@@ -294,9 +304,9 @@ function Card({ a, i, os, tab, onOpen }: { a: StoreApp; i: number; os?: OS; tab?
             </span>
           </button>
           <div className="grid min-w-0 gap-1.5">
-            <button type="button" onClick={onOpen} className="t-h2 truncate text-left !text-[24px] !leading-none hover:text-blue">
+            <Link href={`/shipyard/${a.slug}`} onClick={peek(onOpen)} className="t-h2 truncate text-left !text-[24px] !leading-none hover:text-blue">
               {a.name}
-            </button>
+            </Link>
             <p className="t-micro muted truncate">{a.publisher ?? "Mohammad Ramiz"}</p>
             <p className="flex flex-wrap items-center gap-1.5">
               <span className={`t-micro rounded-full border-[1.5px] border-ink px-2 py-0.5 ${TONE[a.tone]}`}>{KIND_LABEL[a.kind]}</span>

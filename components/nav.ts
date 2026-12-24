@@ -43,9 +43,10 @@ export const GROUPS: NavGroup[] = [
       ...(hasActivity ? [{ section: "activity", label: "Activity", hint: "A year of commits on GitHub" }] : []),
       { section: "running", label: "Live & shipped", hint: "My servers, live, and what I’ve shipped" },
       { page: "/shipyard", label: "Shipyard", hint: "Apps, extensions and libraries to install" },
+      { page: "/guides", label: "Guides", hint: "How-tos for FastAPI and Android" },
       { page: "/infra", label: "Live infra", hint: "My own server, in real time" },
     ],
-    pages: ["/shipyard", "/work", "/infra"],
+    pages: ["/shipyard", "/guides", "/work", "/infra"],
   },
   {
     id: "recognition",

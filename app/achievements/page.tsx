@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import Image from "next/image";
 import { achievements, type Achievement } from "@/content/achievements";
 
-export const metadata: Metadata = {
-  title: "Achievements",
-  description: "Award, patent, hackathons, competitions and certifications of Mohammad Ramiz.",
-  alternates: { canonical: "/achievements" },
-};
+export const metadata = pageMeta({
+  title: "Awards, patents and hackathons",
+  description: "Every award, patent application, hackathon, competition and certificate of software engineer Mohammad Ramiz, with the certificates to view.",
+  path: "/achievements",
+});
 
 const GROUPS: { title: string; kinds: Achievement["kind"][] }[] = [
   { title: "Award", kinds: ["Award"] },

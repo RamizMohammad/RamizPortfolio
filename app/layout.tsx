@@ -9,21 +9,23 @@ import Splash, { splashScript } from "@/components/Splash";
 import { themeScript } from "@/components/ThemeToggle";
 import { lensScript } from "@/content/lens";
 import { profile } from "@/content/profile";
+import { JsonLd, personLd, websiteLd } from "@/lib/seo";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 const anton = Anton({ subsets: ["latin"], weight: "400", variable: "--font-anton", display: "swap" });
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jbm", display: "swap" });
 
+const title = `${profile.name} — Python, AI and Android Engineer`;
 const description =
-  "Mohammad Ramiz is a software engineer at Moglix building LLM agents, Python backends, APIs and data pipelines, plus the Android and web apps on top.";
+  "Mohammad Ramiz is a software engineer at Moglix who builds LLM agents, FastAPI backends and Android apps, plus free developer tools you can install.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(profile.siteUrl),
-  title: { default: `${profile.name} — Software Engineer`, template: `%s — ${profile.name}` },
+  title: { default: title, template: `%s — ${profile.name}` },
   description,
   alternates: { canonical: "/" },
-  openGraph: { type: "profile", siteName: profile.name, title: `${profile.name} — Software Engineer`, description, url: "/", locale: "en_IN" },
+  openGraph: { type: "profile", siteName: profile.name, title, description, url: "/", locale: "en_IN" },
   twitter: { card: "summary_large_image", creator: "@Mohammad__Ramiz" },
 };
 
@@ -43,6 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: asciiScript }} />
       </head>
       <body>
+        <JsonLd data={[personLd, websiteLd]} />
         <a href="#main" className="btn-pill sr-only fixed left-4 top-4 z-[200] focus:not-sr-only">
           Skip to content
         </a>

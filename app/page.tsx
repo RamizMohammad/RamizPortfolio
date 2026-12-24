@@ -11,10 +11,13 @@ import { Papers, Patents } from "@/components/home/Publications";
 import Running from "@/components/home/Running";
 import Stack from "@/components/home/Stack";
 import Work from "@/components/home/Work";
+import { profile } from "@/content/profile";
+import { JsonLd, personLd, websiteLd } from "@/lib/seo";
 
 export default function Home() {
   return (
     <main id="main">
+      <JsonLd data={{ "@type": "ProfilePage", "@id": `${profile.siteUrl}/#profile`, url: profile.siteUrl, isPartOf: { "@id": websiteLd["@id"] }, mainEntity: { "@id": personLd["@id"] } }} />
       <Hero />
       <About />
       <Moments />

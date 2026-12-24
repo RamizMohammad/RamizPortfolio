@@ -8,13 +8,13 @@ import { profile } from "@/content/profile";
 import { stack } from "@/content/stack";
 import { timeline } from "@/content/timeline";
 import { LAYERS } from "@/content/types";
-import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Résumé",
-  description: "Résumé of Mohammad Ramiz: experience, projects, skills, education and achievements. Pick a role (GenAI, backend, Android, ML) to tailor it.",
-  alternates: { canonical: "/resume" },
-};
+export const metadata = pageMeta({
+  title: "Résumé: Python, AI and backend engineer",
+  description: "Résumé of Mohammad Ramiz, software engineer in Greater Noida, India: Python, FastAPI, LLM agents and Android. See experience, projects and skills by role.",
+  path: "/resume",
+});
 
 function Row({ title, children }: { title: string; children: React.ReactNode }) {
   return (

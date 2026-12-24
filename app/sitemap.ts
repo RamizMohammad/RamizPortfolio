@@ -1,14 +1,22 @@
 import type { MetadataRoute } from "next";
+import { guides } from "@/content/guides";
 import { profile } from "@/content/profile";
+import { storeApps } from "@/content/store";
 import { publicSystems } from "@/content/systems";
+import { releaseDate } from "@/lib/seo";
 
+/** lastModified is given only where there is a real date: Google ignores it on sites that stamp every page with the build time. */
 export default function sitemap(): MetadataRoute.Sitemap {
+  const url = (path: string) => `${profile.siteUrl}${path}`;
   return [
-    { url: profile.siteUrl, priority: 1 },
-    { url: `${profile.siteUrl}/achievements`, priority: 0.6 },
-    { url: `${profile.siteUrl}/resume`, priority: 0.7 },
-    { url: `${profile.siteUrl}/shipyard`, priority: 0.7 },
-    { url: `${profile.siteUrl}/infra`, priority: 0.6 },
-    ...publicSystems.map((s) => ({ url: `${profile.siteUrl}/work/${s.slug}`, priority: 0.8 })),
+    { url: profile.siteUrl },
+    { url: url("/shipyard") },
+    ...storeApps.map((a) => ({ url: url(`/shipyard/${a.slug}`), lastModified: releaseDate(a.released) })),
+    { url: url("/guides") },
+    ...guides.map((g) => ({ url: url(`/guides/${g.slug}`), lastModified: new Date(g.modified) })),
+    ...publicSystems.map((s) => ({ url: url(`/work/${s.slug}`) })),
+    { url: url("/resume") },
+    { url: url("/achievements") },
+    { url: url("/infra") },
   ];
 }

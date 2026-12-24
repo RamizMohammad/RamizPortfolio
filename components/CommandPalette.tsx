@@ -50,6 +50,7 @@ export default function CommandPalette() {
       ...SECTIONS.map((s) => ({ group: "Sections", label: s.label, run: go(`/#${s.id}`) })),
       ...publicSystems.map((s) => ({ group: "Projects", label: s.name, hint: s.shipsAs, run: go(`/work/${s.slug}`) })),
       { group: "Pages", label: "Shipyard", hint: "Apps, extensions and libraries to install", run: go("/shipyard") },
+      { group: "Pages", label: "Guides", hint: "How-tos for FastAPI and Android", run: go("/guides") },
       { group: "Pages", label: "Live infra", hint: "My server, in real time", run: go("/infra") },
       { group: "Pages", label: "All achievements", run: go("/achievements") },
       { group: "Pages", label: "Résumé", run: go("/resume") },

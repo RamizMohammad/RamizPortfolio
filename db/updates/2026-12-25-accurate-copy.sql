@@ -1,0 +1,7 @@
+-- Snapy and LeakySpanner: say only what they really do.
+-- Snapy can't read private app data without root, and LeakySpanner's mid and deep levels do slow requests down.
+begin;
+update portfolio.store_apps set tagline = 'Back up an Android phone to your PC without root, and put it back after a reset.', about = 'Snapy saves what Android lets a computer read over ADB: your apps, their permissions, settings, SMS and all your files. After a reset it puts them back. It needs no root, and it lists the apps whose data you must export yourself, because Android keeps that private.', features = array['Apps, permissions, settings, SMS and files, saved and restored over ADB', 'Works on stock, unrooted phones', 'A Windows app and a scriptable command line']::text[] where slug = 'snapy';
+update portfolio.store_apps set about = 'LeakySpanner attaches to a FastAPI app in one line. It samples memory in the background, tracks how much each endpoint adds, and uses tracemalloc to find the lines that allocated it. The basic level costs almost nothing; mid and deep trace every allocation and slow requests down, so keep those for your machine or staging.', features = array['One-line setup: leakyspanner(app)', 'Memory added per endpoint, and the lines that allocated it', 'If LeakySpanner itself fails, your app keeps running']::text[] where slug = 'leakyspanner';
+update portfolio.systems set summary = 'A tool that saves an Android phone''s apps, permissions, settings and files to a PC and restores them after a reset, with no root access.' where slug = 'snapy';
+commit;
