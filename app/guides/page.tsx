@@ -4,7 +4,7 @@ import { abs, breadcrumbLd, JsonLd, pageMeta } from "@/lib/seo";
 
 export const metadata = pageMeta({
   title: "Guides: Python, FastAPI and Android",
-  description: "Step-by-step guides with code that was run first: finding a FastAPI memory leak, serving React from FastAPI, and backing up an Android phone without root.",
+  description: "Step-by-step guides by Mohammad Ramiz: finding a FastAPI memory leak, serving React from FastAPI, and backing up an Android phone without root.",
   path: "/guides",
 });
 
@@ -24,7 +24,7 @@ export default function GuidesPage() {
           <p className="t-label muted">~/guides</p>
           <h1 className="t-display">Guides</h1>
         </div>
-        <p className="voice-sm max-w-[42ch]">Problems I ran into while building my own tools, and how to solve them.</p>
+        <p className="voice-sm max-w-[42ch]">How to solve the problems my tools are built for, with or without the tool.</p>
       </header>
       <ul className="grid gap-5 lg:grid-cols-3">
         {guides.map((g) => (
