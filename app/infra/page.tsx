@@ -2,14 +2,14 @@
  * Live view of my servers, fed by infra/status-api through nginx. The endpoint comes from
  * NEXT_PUBLIC_INFRA_URL; without it the page shows a "not connected yet" card.
  */
-import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import LiveInfra from "@/components/infra/LiveInfra";
 
-export const metadata: Metadata = {
-  title: "Live infra",
-  description: "The servers Mohammad Ramiz runs, live: the Docker services on each one behind nginx, whether each is up, and how hard every machine is working.",
-  alternates: { canonical: "/infra" },
-};
+export const metadata = pageMeta({
+  title: "Live server status",
+  description: "The servers Mohammad Ramiz runs himself, in real time: which Docker services are up behind nginx, and how hard each machine is working.",
+  path: "/infra",
+});
 
 export default function InfraPage() {
   return (

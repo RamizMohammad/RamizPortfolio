@@ -1,7 +1,7 @@
 import MotionToggle from "@/components/hero/MotionToggle";
 import Ribbon from "@/components/hero/Ribbon";
 import { Ball, BraceCoin, Database, Gear, PaperPlane, TerminalCard } from "@/components/hero/Stickers";
-import { BANNER } from "@/components/ascii/art";
+import AsciiBanner from "@/components/ascii/AsciiBanner";
 import LensPitch from "@/components/lens/LensPitch";
 import { profile } from "@/content/profile";
 
@@ -50,7 +50,7 @@ export default function Hero() {
           <span className="sr-only">{profile.name}, software engineer</span>
           {/* In text mode the wordmark becomes an ASCII banner. */}
           <pre aria-hidden="true" className="ascii-only ascii-glow text-[clamp(7px,1.5vw,18px)] !leading-none">
-            {BANNER}
+            <AsciiBanner />
           </pre>
           <span aria-hidden="true" className="ascii-hide relative inline-block">
             {[...WORD].map((ch, i) => (

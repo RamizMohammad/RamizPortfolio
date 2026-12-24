@@ -10,6 +10,7 @@ const AskBubble = dynamic(() => import("./AskBubble"), { ssr: false });
 const Cursor = dynamic(() => import("./Cursor"), { ssr: false });
 const AsciiMode = dynamic(() => import("./ascii/AsciiMode"), { ssr: false });
 const EasterEggs = dynamic(() => import("./EasterEggs"), { ssr: false });
+const Analytics = dynamic(() => import("./Analytics"), { ssr: false });
 
 /** Events that open one of the overlays. If one fires before they have loaded, it is replayed after. */
 const WAKE = ["open-palette", "boot-ascii", "egg"] as const;
@@ -73,6 +74,7 @@ export default function LazyExtras() {
       <Cursor />
       <AsciiMode />
       <EasterEggs />
+      <Analytics />
     </>
   );
 }

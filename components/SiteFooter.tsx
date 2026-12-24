@@ -40,6 +40,9 @@ export default function SiteFooter() {
           <li>
             <Link href="/shipyard" className="link">Shipyard</Link>
           </li>
+          <li>
+            <Link href="/guides" className="link">Guides</Link>
+          </li>
         </ul>
         <p className="muted">Last build {built}</p>
       </div>

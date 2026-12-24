@@ -4,7 +4,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ArchitectureDiagram from "@/components/ArchitectureDiagram";
 import { DOMAINS } from "@/content/types";
+import { workSeo } from "@/content/seo";
+import { storeApps } from "@/content/store";
 import { getSystem, publicSystems } from "@/content/systems";
+import { breadcrumbLd, JsonLd, pageMeta } from "@/lib/seo";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -17,7 +20,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const s = getSystem((await params).slug);
   if (!s) return {};
-  return { title: s.name, description: s.summary, alternates: { canonical: `/work/${s.slug}` } };
+  return pageMeta({ title: workSeo[s.slug]?.title ?? s.name, description: workSeo[s.slug]?.description ?? s.summary, path: `/work/${s.slug}` });
 }
 
 export default async function WorkPage({ params }: Props) {
@@ -27,9 +30,11 @@ export default async function WorkPage({ params }: Props) {
   const i = publicSystems.findIndex((x) => x.slug === s.slug);
   const prev = publicSystems[(i - 1 + publicSystems.length) % publicSystems.length];
   const next = publicSystems[(i + 1) % publicSystems.length];
+  const app = storeApps.find((a) => a.system === s.slug);
 
   return (
     <main id="main" className="edge pt-[var(--nav-h)]">
+      <JsonLd data={breadcrumbLd(["Work", "/#work"], [s.name, `/work/${s.slug}`])} />
       <article>
         <header className="grid gap-12 py-16 lg:min-h-[calc(100svh-var(--nav-h))] lg:content-center lg:gap-16">
           <div className="grid gap-5">
@@ -84,9 +89,14 @@ export default async function WorkPage({ params }: Props) {
                 <dd>{s.shipsAs}</dd>
               </div>
             </dl>
-            {s.links && (
+            {(s.links || app) && (
               <div className="flex flex-wrap gap-3">
-                {s.links.map((l) => (
+                {app && (
+                  <Link href={`/shipyard/${app.slug}`} className="btn-pill">
+                    Get {app.name}
+                  </Link>
+                )}
+                {s.links?.map((l) => (
                   <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="btn-pill">
                     {l.label} ↗
                   </a>

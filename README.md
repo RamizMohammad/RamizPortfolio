@@ -21,6 +21,11 @@ npm run dev
 | --- | --- |
 | `db/` | The Postgres schema and seed for all site content, and how to update it (see `db/README.md`). |
 | `content/` | Typed access to the content; `data.json` is the snapshot pulled from the database before each build. |
+| `content/seo.ts` | The title, description and page copy search engines see for each app and case study. |
+| `content/dockup-docs.ts` | Dockup's documentation, shown at `/shipyard/dockup/docs`. Update `RELEASE` and `MODIFIED` with each release. |
+| `content/guides.ts` | The how-to guides at `/guides`; each one's text is in `components/guides/`. |
+| `lib/firebase.ts`, `components/Analytics.tsx` | Firebase Analytics: runs on the live domain only, after the page is idle. |
+| `lib/seo.tsx`, `lib/og.tsx` | Page metadata, structured data and the share images. |
 | `components/home/` | The home page sections, in page order in `app/page.tsx`. |
 | `components/` | Shared pieces: header, command palette (⌘K), terminal, architecture diagram, footer. |
 | `app/globals.css` | The design tokens and the few classes the whole site is built from. |
@@ -36,6 +41,14 @@ npm run dev
 ## Adding a project
 
 Add an entry to `content/systems.ts`. Public entries get a case study at `/work/<slug>` automatically. Add an `architecture` block (nodes on a small grid, each tagged with a layer) to feature it in the Architecture section, and a `screen` to show a screenshot of the live product.
+
+## Being found in search
+
+- Every page sets its metadata with `pageMeta()`. Without it a page inherits the home page's share title and link.
+- Every Shipyard app gets a page at `/shipyard/<slug>` automatically. Add an entry in `content/seo.ts` to write its search title and text; without one it uses the tagline.
+- Add a guide by adding a row to `content/guides.ts`, its text in `components/guides/`, and a line in `BODY` in `app/guides/[slug]/page.tsx`. Run the code in it first.
+- AI agents get a Markdown version of every page: `/<page>.md`, or the page itself requested with `Accept: text/markdown`. `lib/markdown.ts` writes it from the page's own component, so there is nothing to keep in sync. Add a new page to `PAGES` in `lib/agent-pages.tsx` and to `next.config.ts`. `/llms.txt` lists them all.
+- The sitemap, share images and structured data follow from those files. Never add ratings or reviews that don't exist.
 
 ## Deploying (Vercel)
 

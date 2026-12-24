@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
 import Store from "@/components/shipyard/Store";
 import { storeApps } from "@/content/store";
+import { abs, breadcrumbLd, JsonLd, pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Shipyard",
-  description: "Desktop apps, VS Code extensions, Python libraries, Chrome extensions and Docker images built by Mohammad Ramiz: Snapy, bakup, Linkium, SecretShield, CodeFlow Mapper, Ray Cluster, FastReact, Dockup and more. All free.",
-  alternates: { canonical: "/shipyard" },
-};
+export const metadata = pageMeta({
+  title: "Shipyard: free developer tools",
+  description: "Free tools by Mohammad Ramiz: VS Code extensions for Python and secret scanning, FastAPI libraries, Android and folder backup, and self-hosted Docker deploys.",
+  path: "/shipyard",
+});
 
 export default function ShipyardPage() {
   const apps = storeApps.filter((a) => a.kind === "app").length;
@@ -16,6 +16,12 @@ export default function ShipyardPage() {
   const docker = storeApps.filter((a) => a.kind === "docker").length;
   return (
     <main id="main" className="edge pb-24 pt-[var(--nav-h)]">
+      <JsonLd
+        data={[
+          breadcrumbLd(["Shipyard", "/shipyard"]),
+          { "@type": "ItemList", itemListElement: storeApps.map((a, i) => ({ "@type": "ListItem", position: i + 1, name: a.name, url: abs(`/shipyard/${a.slug}`) })) },
+        ]}
+      />
       <header className="grid gap-6 pb-14 pt-20 lg:grid-cols-[1fr_auto] lg:items-end">
         <div className="grid gap-5">
           <p className="t-label muted">~/shipyard</p>
