@@ -3,6 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ArchitectureDiagram from "@/components/ArchitectureDiagram";
+import NextStop, { TALK } from "@/components/NextStop";
+import Trail from "@/components/Trail";
 import { DOMAINS } from "@/content/types";
 import { workSeo } from "@/content/seo";
 import { storeApps } from "@/content/store";
@@ -38,9 +40,7 @@ export default async function WorkPage({ params }: Props) {
       <article>
         <header className="grid gap-12 py-16 lg:min-h-[calc(100svh-var(--nav-h))] lg:content-center lg:gap-16">
           <div className="grid gap-5">
-            <Link href="/#work" className="t-label muted link-quiet w-fit">
-              ~/work/{s.slug}
-            </Link>
+            <Trail steps={[{ label: "work", href: "/#work" }, { label: s.slug }]} />
             <h1 className="t-display">{s.name}</h1>
             <p className="t-label">
               <span className="dot mr-2" /> {s.shipsAs}
@@ -113,16 +113,14 @@ export default async function WorkPage({ params }: Props) {
           </section>
         )}
 
-        <nav aria-label="More case studies" className="dash-t grid gap-6 py-16 md:grid-cols-2">
-          <Link href={`/work/${prev.slug}`} className="group grid gap-3">
-            <span className="t-label muted">← Previous</span>
-            <span className="t-h1 group-hover:underline group-hover:decoration-dashed group-hover:decoration-1 group-hover:underline-offset-8">{prev.name}</span>
-          </Link>
-          <Link href={`/work/${next.slug}`} className="group grid gap-3 md:justify-items-end md:text-right">
-            <span className="t-label muted">Next →</span>
-            <span className="t-h1 group-hover:underline group-hover:decoration-dashed group-hover:decoration-1 group-hover:underline-offset-8">{next.name}</span>
-          </Link>
-        </nav>
+        <NextStop
+          tone={(["pink", "lime", "sun", "violet", "mint"] as const)[i % 5]}
+          stops={[
+            { href: `/work/${next.slug}`, title: next.name, hint: next.summary, label: "Next case study" },
+            { href: `/work/${prev.slug}`, title: prev.name, hint: prev.shipsAs, label: "Previous", back: true },
+            TALK,
+          ]}
+        />
       </article>
     </main>
   );

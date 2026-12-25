@@ -43,6 +43,12 @@ export default function SiteFooter() {
           <li>
             <Link href="/guides" className="link">Guides</Link>
           </li>
+          <li>
+            <Link href="/infra" className="link">Live infra</Link>
+          </li>
+          <li>
+            <Link href="/achievements" className="link">Achievements</Link>
+          </li>
         </ul>
         <p className="muted">Last build {built}</p>
       </div>

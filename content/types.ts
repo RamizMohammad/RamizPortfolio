@@ -22,6 +22,9 @@ export const DOMAINS: { id: Domain; label: string }[] = [
 ];
 
 export type ArchNode = { id: string; label: string; detail: string; layer: Layer; x: number; y: number };
+/** One step of the walk through a diagram: the edge it follows and what happens there. */
+export type ArchStep = { from: string; to: string; text: string };
+
 export type ArchEdge = { from: string; to: string; label?: string; dashed?: boolean };
 
 export type System = {

@@ -638,6 +638,37 @@ html.js [data-reveal].in [data-days] { clip-path: inset(0); transition: clip-pat
 .activity-cal { scrollbar-width: thin }
 @media (prefers-reduced-motion: reduce) { html.js [data-reveal] [data-days] { clip-path: none } }
 
+/* Architecture maps: boxes drop in when a system is picked, and press down like keys when lit */
+.arch-node { transform-box: fill-box; transform-origin: center }
+html.js .in .arch-node { animation: pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both; animation-delay: calc(var(--i, 0) * 90ms) }
+html.js .in .arch-edge { animation: arch-in 500ms ease-out both; animation-delay: 480ms }
+.arch-face { transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1) }
+.arch-face[data-on] { transform: translate(4px, 5px) }
+.arch-say { animation: arch-in 260ms ease-out both }
+@keyframes arch-in { from { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { html.js .in :is(.arch-node, .arch-edge), .arch-say { animation: none } .arch-face { transition: none } }
+
+/* Finding your way: the section ticks on the home page's right edge, the place name in the small header,
+   and the Next stop cards that end every other page. */
+.section-rail { opacity: 0; visibility: hidden; transition: opacity 300ms ease, visibility 300ms }
+.section-rail[data-show] { opacity: 1; visibility: visible }
+.rail-tick { width: 8px; height: 3px; border-radius: 3px; background: var(--color-ink); opacity: 0.35; transition: width 300ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 200ms ease, background-color 200ms ease }
+.rail-link:hover .rail-tick, .rail-link:focus-visible .rail-tick { width: 14px; opacity: 1 }
+.rail-link[aria-current="true"] .rail-tick { width: 18px; opacity: 1; background: var(--color-pink-deep) }
+.rail-name { opacity: 0; transform: translateX(8px); transition: opacity 160ms ease, transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1) }
+.rail-link:hover .rail-name, .rail-link:focus-visible .rail-name { opacity: 1; transform: none }
+.place-name { animation: place-in 350ms cubic-bezier(0.16, 1, 0.3, 1) }
+@keyframes place-in { from { opacity: 0; transform: translateY(8px) } }
+.next-stop { box-shadow: 0 0 0 0 var(--color-ink); translate: 0 0 }
+html.js .next-stop[data-reveal] { transition: opacity 400ms ease-out var(--rd, 0ms), transform 600ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--rd, 0ms), translate 220ms ease, box-shadow 220ms ease }
+.next-stop:hover, .next-stop:focus-visible { translate: -4px -4px; box-shadow: 6px 6px 0 0 var(--color-ink) }
+/* The arrow drives out of its circle and comes back in from the left. */
+.next-stop:hover .next-arrow > span, .next-stop:focus-visible .next-arrow > span { animation: arrow-lap 450ms cubic-bezier(0.65, 0, 0.35, 1) }
+@keyframes arrow-lap { 49% { transform: translateX(220%) } 50% { transform: translateX(-220%) } }
+@media (prefers-reduced-motion: reduce) {
+  .next-stop:hover .next-arrow > span, .next-stop:focus-visible .next-arrow > span, .place-name { animation: none }
+}
+
 /* Live infra: running services pulse, and packets travel along the wires into nginx */
 .infra-led { animation: infra-led 2.4s ease-in-out infinite }
 @keyframes infra-led { 50% { opacity: 0.45 } }
@@ -688,14 +719,14 @@ html[data-paused] .ship-icon { animation-play-state: paused }
    is on a phone, a tablet and a desktop, without its padding. It holds the section's place for the
    first moments; SectionSizes then has the browser learn the real heights. */
 main > section:not(#hero, #moments) { content-visibility: auto; contain-intrinsic-size: auto var(--tall, 1000px) }
-#about { --tall: 4690px } #experience { --tall: 3690px } #work { --tall: 3115px } #architecture { --tall: 1450px } #stack { --tall: 2515px } #activity { --tall: 635px }
+#about { --tall: 4690px } #experience { --tall: 3690px } #work { --tall: 3115px } #architecture { --tall: 1985px } #stack { --tall: 2515px } #activity { --tall: 635px }
 #running { --tall: 1095px } #awards { --tall: 2075px } #patents { --tall: 835px } #papers { --tall: 2815px } #companies { --tall: 1120px } #contact { --tall: 625px }
 @media (min-width: 768px) {
-  #about { --tall: 3395px } #experience { --tall: 2860px } #work { --tall: 2875px } #architecture { --tall: 1165px } #stack { --tall: 1885px } #activity { --tall: 600px }
+  #about { --tall: 3395px } #experience { --tall: 2860px } #work { --tall: 2875px } #architecture { --tall: 1570px } #stack { --tall: 1885px } #activity { --tall: 600px }
   #running { --tall: 1030px } #awards { --tall: 1370px } #patents { --tall: 530px } #papers { --tall: 1420px } #companies { --tall: 1010px } #contact { --tall: 555px }
 }
 @media (min-width: 1024px) {
-  #about { --tall: 2250px } #experience { --tall: 4370px } #work { --tall: 1650px } #architecture { --tall: 875px } #stack { --tall: 1260px } #activity { --tall: 610px }
+  #about { --tall: 2250px } #experience { --tall: 4370px } #work { --tall: 1650px } #architecture { --tall: 1100px } #stack { --tall: 1260px } #activity { --tall: 610px }
   #running { --tall: 610px } #awards { --tall: 970px } #patents { --tall: 470px } #papers { --tall: 1375px } #companies { --tall: 635px } #contact { --tall: 540px }
 }
 

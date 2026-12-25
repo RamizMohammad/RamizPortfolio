@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import NextStop, { TALK } from "@/components/NextStop";
+import Trail from "@/components/Trail";
 import CopyCode from "@/components/CopyCode";
 import { getGuide } from "@/content/guides";
 import { appSeo } from "@/content/seo";
@@ -51,9 +53,7 @@ export default async function AppPage({ params }: Props) {
       <JsonLd data={[appLd(a, seo?.description ?? a.tagline, features), breadcrumbLd(["Shipyard", "/shipyard"], [a.name, `/shipyard/${a.slug}`])]} />
       <article>
         <header className="grid gap-8 pb-14 pt-16">
-          <Link href="/shipyard" className="t-label muted link-quiet w-fit">
-            ~/shipyard
-          </Link>
+          <Trail steps={[{ label: "shipyard", href: "/shipyard" }, { label: a.slug }]} />
           <div className={`grid gap-8 rounded-[32px] border-[1.5px] border-ink p-6 md:grid-cols-[auto_1fr] md:items-center md:p-10 lg:gap-12 lg:p-14 ${TONE[a.tone]}`}>
             {a.logo ? (
               <Image src={a.logo.src} alt={a.logo.alt} width={a.logo.width} height={a.logo.height} priority className="h-28 w-28 rounded-[28px] border-[1.5px] border-[#121016] bg-white object-cover md:h-44 md:w-44 md:rounded-[40px]" />
@@ -196,6 +196,19 @@ export default async function AppPage({ params }: Props) {
           ))}
         </nav>
       )}
+
+      <NextStop
+        tone="sun"
+        stops={[
+          caseStudy
+            ? { href: `/work/${caseStudy.slug}`, title: "How I built it", hint: caseStudy.summary }
+            : guide
+              ? { href: `/guides/${guide.slug}`, title: guide.title, hint: guide.description, label: "Read the guide" }
+              : { href: "/#work", title: "See the bigger builds", hint: "Every project, opened in its editor." },
+          { href: "/shipyard", title: "All tools", hint: "Back to the Shipyard." },
+          TALK,
+        ]}
+      />
     </main>
   );
 }

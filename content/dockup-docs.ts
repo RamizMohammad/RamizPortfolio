@@ -1,4 +1,4 @@
-import type { ArchEdge, ArchNode } from "./types";
+import type { ArchEdge, ArchNode, ArchStep } from "./types";
 
 /*
  * Dockup's documentation, shown at /shipyard/dockup/docs. The page lays it out; the words, numbers and
@@ -37,7 +37,7 @@ export const WHY = [
   ["Jenkins-style jobs without the weight", "Build history, parameters, triggers, credentials, roles and an audit log, in a clean web UI."],
 ] as const;
 
-export const ARCHITECTURE: { nodes: ArchNode[]; edges: ArchEdge[]; caption: string } = {
+export const ARCHITECTURE: { nodes: ArchNode[]; edges: ArchEdge[]; steps: ArchStep[]; caption: string } = {
   caption: "Servers A and B open the connection to the hub themselves, so nothing has to reach in to them.",
   nodes: [
     { id: "git", label: "Git host", detail: "Sends a signed webhook", layer: "api", x: 0, y: 0 },
@@ -57,6 +57,15 @@ export const ARCHITECTURE: { nodes: ArchNode[]; edges: ArchEdge[]; caption: stri
     { from: "hub", to: "run" },
     { from: "hub", to: "state" },
     { from: "hub", to: "alerts" },
+  ],
+  steps: [
+    { from: "git", to: "hub", text: "You push to Git, and the Git host sends the hub a signed webhook." },
+    { from: "hub", to: "state", text: "The hub queues the build and saves it. Secrets stay encrypted." },
+    { from: "hub", to: "run", text: "If the project lives on the hub’s own server, the hub runs docker compose itself." },
+    { from: "a", to: "hub", text: "If it lives on another server, that server’s agent takes the job over the connection it opened." },
+    { from: "b", to: "hub", text: "The same goes for a server at home behind NAT. It needs no open ports." },
+    { from: "you", to: "hub", text: "You watch the logs live, and can roll back if a deploy goes wrong." },
+    { from: "hub", to: "alerts", text: "When it’s done, your team hears about it." },
   ],
 };
 

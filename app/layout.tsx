@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Anton, Inter, JetBrains_Mono } from "next/font/google";
 import LazyExtras from "@/components/LazyExtras";
+import PageMotion from "@/components/PageMotion";
 import RevealObserver from "@/components/RevealObserver";
 import SectionSizes from "@/components/SectionSizes";
 import SiteFooter from "@/components/SiteFooter";
@@ -37,7 +38,7 @@ const jsFlag = `document.documentElement.classList.add('js')`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${anton.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="en" data-scroll-behavior="smooth" className={`${inter.variable} ${anton.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: jsFlag }} />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
@@ -54,6 +55,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SiteHeader />
         {children}
         <SiteFooter />
+        <PageMotion />
         <RevealObserver />
         <SectionSizes />
         {/* The command menu, assistant, cursor, text mode and easter eggs load once the page is idle. */}
